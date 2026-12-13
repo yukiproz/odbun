@@ -49,8 +49,10 @@ afterEach(() => {
 describe('MarketplaceView', () => {
   it('renders the installed plugins as cards and the configured catalogs', async () => {
     render(<MarketplaceView />);
-    await waitFor(() => screen.getByTestId('marketplace-grid'));
-    expect(screen.getByText('Sample Plugin')).toBeTruthy();
+    // The grid container renders before the plugin fetch resolves, so
+    // waiting for it alone races the cards. Wait for the card itself
+    // (same pattern as the trust-filter case below).
+    await waitFor(() => screen.getByText('Sample Plugin'));
     expect(screen.getByText('A fixture')).toBeTruthy();
     expect(screen.getByText('Example marketplace')).toBeTruthy();
     expect(screen.getByText(/1 plugin\(s\)/)).toBeTruthy();
