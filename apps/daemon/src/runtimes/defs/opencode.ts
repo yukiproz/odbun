@@ -160,8 +160,9 @@ const OPENCODE_PROBE_FETCH_RETRY_DELAY_MS = 250;
 
 /**
  * Extract the base URL a one-shot `opencode serve --stdio` announces on
- * stdout. v2.2.6 prints a JSON line — `{"url":"http://127.0.0.1:35933"}`
- * — while older builds printed the bare URL, and either form may sit
+ * stdout. v2.2.6+ prints a JSON line — `{"url":"http://127.0.0.1:35933"}`
+ * (measured identical on v2.5.1, 2026-12-13) — while older builds
+ * printed the bare URL, and either form may sit
  * inside surrounding log text. Returns `null` when nothing usable is
  * present. The text scan stops at whitespace and at the quote / brace /
  * bracket characters that terminate a JSON string or object, so the
@@ -201,13 +202,20 @@ export function extractOpenCodeServerBaseUrl(text: string): string | null {
 }
 
 /**
- * Fetch `GET /api/model` from the one-shot server, retrying on
- * connection-level failures until `deadline`. The v2 server prints its
- * URL line before its listener accepts connections (measured ~1 s), so
- * a single immediate fetch loses that race; refused/reset attempts are
- * retried on a short interval. A completed HTTP response is never
- * retried: non-2xx is a probe failure. Every failure path resolves
- * `null` — discovery must never throw into the plain model list.
+ * Fetch `GET /api/model` from the one-shot server, retrying until
+ * `deadline` while the server is still coming up. Two startup races
+ * make a single immediate fetch lose:
+ * - the v2 server prints its URL line before its listener accepts
+ *   connections (measured ~1 s), so early attempts are refused/reset;
+ * - the catalog snapshot can precede provider settlement: on v2.5.1
+ *   `GET /api/model` answers 200 with `data: []` for the first ~2.3 s
+ *   (measured 2026-12-13, warm and cold cache alike) and only then
+ *   populates — the same settlement window the spike client polls
+ *   through. An empty or unparseable 2xx body is therefore retried
+ *   like a refused connection, not taken as the final catalog.
+ * A non-2xx response is never retried: auth/config errors do not heal
+ * by waiting. Every failure path resolves `null` — discovery must
+ * never throw into the plain model list.
  */
 export async function fetchOpenCodeModelInfoWithRetry(args: {
   baseUrl: string;
@@ -239,20 +247,32 @@ export async function fetchOpenCodeModelInfoWithRetry(args: {
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
       continue;
     }
-    clearTimeout(timer);
-    if (!response.ok) return null;
-    try {
-      return parseOpenCodeModelInfo(await response.json());
-    } catch {
+    if (!response.ok) {
+      clearTimeout(timer);
       return null;
     }
+    let models: RuntimeModelOption[] | null = null;
+    try {
+      models = parseOpenCodeModelInfo(await response.json());
+    } catch {
+      // Body not (yet) JSON — same settlement family as an empty
+      // catalog; fall through to the retry below.
+      models = null;
+    }
+    clearTimeout(timer);
+    if (models) return models;
+    // 2xx but no usable catalog yet: provider settlement is still
+    // pending. Wait and retry inside the shared budget; a genuinely
+    // empty catalog resolves null when the deadline passes.
+    if (Date.now() >= args.deadline) return null;
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
   }
 }
 
 /**
  * Boot a one-shot OpenCode v2 server exactly the way the v2 CLI does —
  * `opencode serve --stdio --port 0` with a random `OPENCODE_PASSWORD`;
- * the server announces its base URL on stdout (a JSON line on v2.2.6,
+ * the server announces its base URL on stdout (a JSON line on v2.2.6+,
  * a bare URL on older builds) — and read `GET /api/model` from it.
  * Any failure (spawn error, no URL line, HTTP error, timeout) resolves
  * to `null`: variant discovery must never break the plain model list.

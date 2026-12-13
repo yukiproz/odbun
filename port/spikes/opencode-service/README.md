@@ -155,20 +155,22 @@ registration file).
 
 ## Pinned binary
 
-From the `anomalyco/opencode` **v2.2.6** GitHub release:
+From the `anomalyco/opencode` **v2.5.1** GitHub release:
 
 - Asset: `opencode-linux-x64.tar.gz` (Linux x86-64, glibc — the
-  `ubuntu-latest` runner shape), 121,793,402 bytes.
-- URL: https://github.com/anomalyco/opencode/releases/download/v2.2.6/opencode-linux-x64.tar.gz
-- SHA-256: `08bb21d6326ce740d91cce7ebe88a6536933f6e1e30353b91a06b01f25da306c`
+  `ubuntu-latest` runner shape), 134,247,627 bytes.
+- URL: https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz
+- SHA-256: `44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def`
   — taken from the release asset digest served by the GitHub API and
   cross-checked against the `SHA256SUMS` file published in the same
   release and the downloaded tarball itself (all three identical).
 
-**Pin status:** v2.2.6 is now spike-verified — the 2026-11-07 OpenRouter
-run (42353229039) classified `RUN_OK` (see Results below). The pin
-moved to v2.2.6 on 2026-11-07 at Hadi's directive (his machine runs
-2.2.6; 2.2.5 is no longer in use there).
+**Pin status:** v2.5.1 is spike-verified — the 2026-12-13 OpenRouter
+run (49117554654) classified `RUN_OK` with the wire gate OK (see
+Results below), and `PINNED_SERVICE_VERSION` in the daemon followed
+to 2.5.1 the same day. The pin moved to v2.5.1 on 2026-12-13 as part
+of the update-to-latest program; the previously verified line was
+v2.2.6 (2026-11-07 OpenRouter run 42353229039, `RUN_OK`).
 
 ## Results
 
@@ -227,3 +229,22 @@ install on the dev VM), 2026-11-06:
   line. (The spike is OpenRouter-only since 2026-11-07: Baseten was
   dropped; the earlier v2.2.6 Baseten-mode run 42352025134 passed
   the wire gate but classified `RUN_ERROR` on the dead event model.)
+- OpenRouter result on v2.5.1 (update-to-latest re-verification) —
+  Actions run
+  [49117554654](https://github.com/yukiproz/odbun/actions/runs/49117554654),
+  2026-12-13, workflow conclusion `success`, classification
+  **`RUN_OK`**, wire gate OK: all seven stages passed on a clean
+  runner against the pinned opencode v2.5.1 binary (install step
+  verified the tarball SHA-256; `opencode --version` reported
+  v2.5.1). Discovery found the v2.5.1 service; health `ready`
+  (version 2.5.1); the catalog carried 2 providers (`openrouter`,
+  `opencode`) and 347 models — on the second poll attempt, the first
+  landing inside the provider-settlement window — with the target
+  model `openrouter/free` (Free Models Router) present under
+  `openrouter`. The session was created without a variant; the run
+  settled on `session.execution.succeeded` (prompt admitted,
+  streamStatus 200) with assistant text `SPIKE_OK`; re-read showed
+  outcome `succeeded` with 3 messages; cleanup deleted the session
+  (204). This re-proves the full service-client loop against the
+  v2.5.1 service — the P6 integration surface on the current verified
+  line — and gated the `PINNED_SERVICE_VERSION` bump to 2.5.1.
