@@ -392,12 +392,6 @@ export async function reconcileDurableRunTerminals(
   } catch {
     entries = [];
   }
-  // Reconciliation order must be defined, not inherited from readdir:
-  // Node returns directory order while Bun returns it reversed
-  // (measured; same trap as run-artifact-fs). Every loop below —
-  // interrupt, finalize, message reconciliation, task-fact seeding —
-  // iterates `states` in this order.
-  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   let states = entries
     .filter((entry) => entry.isDirectory())
