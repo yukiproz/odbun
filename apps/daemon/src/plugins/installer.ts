@@ -568,25 +568,23 @@ async function* installFromArchiveUrl(
       // tmpRoot/<files>. The filter rejects symlinks / hard links and
       // any path-traversal segment; we then surface those as a clean
       // install error instead of silently skipping unsafe entries.
-      await pipeline(
-        fs.createReadStream(archivePath),
-        tarExtract({
-          cwd: tmpRoot,
-          strip: 1,
-          filter: (filePath, entry) => {
-            const entryType = (entry as { type?: string }).type;
-            if (entryType === 'SymbolicLink' || entryType === 'Link') {
-              symlinkSeen = true;
-              return false;
-            }
-            if (filePath.includes('..')) {
-              traversalSeen = true;
-              return false;
-            }
-            return true;
-          },
-        }) as NodeJS.WritableStream,
-      );
+      await tarExtract({
+        file: archivePath,
+        cwd: tmpRoot,
+        strip: 1,
+        filter: (filePath, entry) => {
+          const entryType = (entry as { type?: string }).type;
+          if (entryType === 'SymbolicLink' || entryType === 'Link') {
+            symlinkSeen = true;
+            return false;
+          }
+          if (filePath.includes('..')) {
+            traversalSeen = true;
+            return false;
+          }
+          return true;
+        },
+      });
     } catch (err) {
       yield {
         kind: 'error',

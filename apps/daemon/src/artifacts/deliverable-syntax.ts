@@ -54,12 +54,9 @@ const FATAL_HTML_PARSE_ERRORS = new Set([
   'eof-in-tag',
 ]);
 
-const BASE_PARSER_PLUGINS: readonly ParserPlugin[] = [
-  'dynamicImport',
-  'importAttributes',
-  'importMeta',
-  'topLevelAwait',
-];
+// Babel parser 8 parses dynamic import, import attributes, import.meta
+// and top-level await natively; the v7 plugin names for them no longer exist.
+const BASE_PARSER_PLUGINS: readonly ParserPlugin[] = [];
 
 interface CandidateFile {
   absolutePath: string | null;

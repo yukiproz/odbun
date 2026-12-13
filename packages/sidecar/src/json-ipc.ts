@@ -201,7 +201,7 @@ export async function createJsonIpcServer({
     });
     socket.on("data", async (chunk) => {
       traceJsonIpc("server.data", {
-        bytes: chunk.byteLength,
+        bytes: Buffer.byteLength(chunk),
         durationMs: jsonIpcTraceDurationMs(startedAt),
         socketPath,
         traceId,
@@ -364,7 +364,7 @@ export async function requestJsonIpc<T = any>(
     });
     socket.on("data", (chunk) => {
       traceJsonIpc("client.data", {
-        bytes: chunk.byteLength,
+        bytes: Buffer.byteLength(chunk),
         durationMs: jsonIpcTraceDurationMs(startedAt),
         message: messageSummary,
         socketPath,
