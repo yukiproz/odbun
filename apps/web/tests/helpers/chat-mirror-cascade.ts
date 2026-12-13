@@ -484,21 +484,39 @@ export function createResolver(
    * 碰巧合法(`li` / `td` / `.ds-modal-backdrop` …)从而把规则安到一批无关元素上。
    * 校准用例见 `chat-mirror-cascade.matching.test.ts`。
    */
+  // CSS Modules `:global(X)` is compile-time syntax: in production the
+  // wrapper is stripped and X matches as-is. The raw stylesheet text this
+  // helper reads still carries the wrapper, and jsdom 31's selector parser
+  // rejects it (jsdom 29 tolerated it), so unwrap before matching. The
+  // unwrapped branch is also what specificity() should weigh.
+  const unwrapGlobal = (selector: string): string => {
+    let out = selector;
+    for (;;) {
+      const at = out.indexOf(':global(');
+      if (at < 0) return out;
+      const open = at + ':global'.length;
+      const close = closerAt(out, open, ')');
+      out = out.slice(0, at) + out.slice(open + 1, close) + out.slice(close + 1);
+    }
+  };
+
   const matchingBranch = (rule: Rule, el: Element): string | undefined =>
-    splitList(rule.selector).find((s) => {
-      try {
-        return el.matches(s);
-      } catch (err) {
-        // 伪元素分支永远匹配不到元素本体,jsdom 不认识它们也无所谓 —— 这一类才该吞。
-        // 其余任何解析失败都必须响:**吞掉它就等于悄悄丢掉一条规则**,而丢掉的规则
-        // 在尺上读成「没人声明这个属性」,一条真实的层叠渗漏就此变成假绿。
-        if (s.includes('::')) return false;
-        throw new Error(
-          `量尺看不懂这条选择器,拒绝静默跳过(跳过会把真实渗漏读成假绿):${s}\n` +
-            `  出自规则:${rule.selector}\n  原始错误:${(err as Error).message}`,
-        );
-      }
-    });
+    splitList(rule.selector)
+      .map(unwrapGlobal)
+      .find((s) => {
+        try {
+          return el.matches(s);
+        } catch (err) {
+          // 伪元素分支永远匹配不到元素本体,jsdom 不认识它们也无所谓 —— 这一类才该吞。
+          // 其余任何解析失败都必须响:**吞掉它就等于悄悄丢掉一条规则**,而丢掉的规则
+          // 在尺上读成「没人声明这个属性」,一条真实的层叠渗漏就此变成假绿。
+          if (s.includes('::')) return false;
+          throw new Error(
+            `量尺看不懂这条选择器,拒绝静默跳过(跳过会把真实渗漏读成假绿):${s}\n` +
+              `  出自规则:${rule.selector}\n  原始错误:${(err as Error).message}`,
+          );
+        }
+      });
 
   const resolved = (el: Element): Record<string, string> => {
     const winners = new Map<string, { spec: number; order: number; value: string }>();

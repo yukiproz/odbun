@@ -4,10 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { javascriptImageReferences } from './artifacts/javascript-image-references.js';
-import { hash as blake3Hash } from 'blake3-wasm';
+import { hash as blake3Hash, load as loadBlake3 } from 'blake3-wasm';
 import { listFiles, readProjectFile, resolveProjectFilePath, validateProjectPath } from './projects.js';
 import type { EntryIndexConflict, EntryIndexConflictDetails, EntryIndexConflictReferrer } from '@open-design/contracts';
 import { findRealTagOffset, HTML_TAG_PATTERNS } from '@open-design/contracts/runtime/html-injection-points';
+
+// blake3-wasm 3 requires an explicit async load before any hashing call;
+// the hash call sites below are synchronous, so load once at module init.
+await loadBlake3();
 
 export const VERCEL_PROVIDER_ID = 'vercel-self';
 export const CLOUDFLARE_PAGES_PROVIDER_ID = 'cloudflare-pages';

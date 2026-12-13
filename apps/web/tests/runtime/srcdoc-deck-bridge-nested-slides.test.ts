@@ -422,6 +422,6 @@ describe('deck bridge — nested slide markup (#1530)', () => {
     postSlide(win, 'next');
     await new Promise<void>((resolve) => win.setTimeout(resolve, 450));
 
-    expect((win.document.getElementById('deck-progress') as HTMLElement).style.width).toBe('66.66666666666666%');
+    expect((win.document.getElementById('deck-progress') as HTMLElement).style.width).toBe('66.6667%');
   });
 });

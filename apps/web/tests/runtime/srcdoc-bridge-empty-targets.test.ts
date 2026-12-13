@@ -662,7 +662,7 @@ describe('selection bridge — empty annotation surface (#890)', () => {
       { attrs: 'data-od-id="hero" data-screen-label="Home"', elementId: 'hero', selector: '[data-od-id="hero"]' },
       { attrs: 'data-screen-label="Home"', elementId: 'Home', selector: '[data-screen-label="Home"]' },
       { attrs: 'data-od-id="" data-screen-label="Home"', elementId: 'Home', selector: '[data-screen-label="Home"]' },
-      { attrs: 'data-od-id="say &quot;hi&quot;"', elementId: 'say "hi"', selector: '[data-od-id="say \\"hi\\""]' },
+      { attrs: 'data-od-id="say &quot;hi&quot;"', elementId: 'say "hi"', selector: '[data-od-id="say\\ \\"hi\\""]' },
     ];
 
     for (const testCase of cases) {
