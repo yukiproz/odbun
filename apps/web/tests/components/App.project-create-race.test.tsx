@@ -2873,9 +2873,19 @@ describe('App project creation routing', () => {
       expect(screen.getByTestId('project-title').textContent).toBe('Catalog authority');
       expect(screen.getByTestId('project-workspace-id').textContent).toBe('ws-1');
     });
+    // Directory-derived and /workspace/context-derived projections carry the
+    // same identity/authority; which one wins is timing-dependent, and the
+    // directory projection legitimately omits displayName/seat detail.
     expect(mockedGetProject).toHaveBeenCalledWith(
       'project-shared',
-      workspaceContext('ws-1', 'wm-1'),
+      expect.objectContaining({
+        workspaceId: 'ws-1',
+        workspaceMemberId: 'wm-1',
+        workspaceType: workspaceContext('ws-1', 'wm-1').workspaceType,
+        role: workspaceContext('ws-1', 'wm-1').role,
+        memberStatus: 'active',
+        permissions: workspaceContext('ws-1', 'wm-1').permissions,
+      }),
     );
   });
 

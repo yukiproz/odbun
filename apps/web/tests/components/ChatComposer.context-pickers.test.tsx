@@ -804,6 +804,9 @@ describe('ChatComposer context pickers', () => {
     fireEvent.click(screen.getByTestId('chat-plus-trigger'));
     fireEvent.click(await screen.findByText('Link local code'));
     await waitFor(() => expect(screen.getByTestId('staged-contexts')).toHaveTextContent('reference-dir'));
+    // Lexical 0.54 commits the inline mention after the staged chip renders;
+    // wait for it to land before clearing, or it reappears after the clear.
+    await waitFor(() => expect(composerText()).toContain('@reference-dir'));
     await typeAndSettle('');
     let restored: boolean | void = undefined;
     act(() => { restored = composerRef.current?.restoreDraft({ text: 'old rejected prompt', onlyIfEmpty: true }); });

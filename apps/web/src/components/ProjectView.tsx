@@ -9938,15 +9938,30 @@ export function ProjectView({
       };
 
       const updateAssistant = (updater: (prev: ChatMessage) => ChatMessage) => {
+        // React 19 may defer (or repeat) state updater functions, so the
+        // live controller cannot learn the newest assistant message from a
+        // side effect inside setMessages: async completion paths read
+        // latestAssistantMsg before the queued render runs and would
+        // finalize from a stale, empty message. Apply the updater to the
+        // controller's latest message synchronously, then reconcile with
+        // the rendered list below.
+        const base = latestAssistantMsg;
+        const updated = updater(base);
+        latestAssistantMsg = updated;
         setMessages((curr) => {
           const messageIndex = curr.findIndex((message) => message.id === assistantId);
           if (messageIndex >= 0) {
             const previous = curr[messageIndex]!;
-            const updated = updater(previous);
-            latestAssistantMsg = updated;
-            if (updated === previous) return curr;
+            // If an external write diverged from the controller's base,
+            // re-apply the updater to that newer row instead of clobbering
+            // it; otherwise the synchronously computed row is authoritative.
+            const reconciled = previous === base || previous === updated
+              ? updated
+              : updater(previous);
+            if (reconciled !== updated) latestAssistantMsg = reconciled;
+            if (reconciled === previous) return curr;
             const next = curr.slice();
-            next[messageIndex] = updated;
+            next[messageIndex] = reconciled;
             return next;
           }
 
@@ -9969,8 +9984,6 @@ export function ProjectView({
           ) {
             return curr;
           }
-          const updated = updater(latestAssistantMsg);
-          latestAssistantMsg = updated;
           const userAlreadyPresent = curr.some((message) => message.id === userMsg.id);
           return [
             ...curr,

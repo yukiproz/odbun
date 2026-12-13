@@ -1855,7 +1855,17 @@ describe('a Home auto-send observes a project billing scope that settles after m
         expect.objectContaining({ onReady: expect.any(Function) }),
         CALLER_CONTEXT,
       );
+      // The event stream can only become ready after the initial transcript
+      // and comments reads settle; firing onReady before that races the
+      // initial (non-pull) comments read instead of reconciling after it.
+      expect(chatPaneSpy.mock.calls.at(-1)?.[0].loading).toBe(false);
+      expect(mockedFetchPreviewComments).toHaveBeenCalledWith(
+        PROJECT_ID,
+        `conv-${PROJECT_ID}`,
+        CALLER_CONTEXT,
+      );
     });
+    await act(async () => { await Promise.resolve(); });
 
     const options = mockedUseProjectFileEvents.mock.calls.at(-1)?.[3];
     mockedFetchProjectFiles.mockClear();

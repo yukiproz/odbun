@@ -1112,10 +1112,14 @@ describe('2026-09-14 retry replaces the old error surface without erasing histor
     await waitFor(() => expect(screen.getByTestId('chat-upgrade-card')).toBeTruthy());
     view.unmount();
     renderProjectView(amrConfig);
-    await waitFor(() => expect(chatSurface.props?.messages.some((message) =>
-      message.id === cloudFailedAssistant.id,
-    )).toBe(true));
-    expect(screen.queryByTestId('chat-run-error-card')).toBeNull();
+    // Wait for the remounted transcript to settle as a whole: the failed
+    // history row is preserved exactly, while its consumed error card stays
+    // gone. Checking the card synchronously after the row first appears
+    // races the authoritative reload that follows it.
+    await waitFor(() => {
+      expect(chatSurface.props?.messages).toEqual([userMessage, cloudFailedAssistant]);
+      expect(screen.queryByTestId('chat-run-error-card')).toBeNull();
+    });
     expectOriginalFailurePreserved();
   });
 

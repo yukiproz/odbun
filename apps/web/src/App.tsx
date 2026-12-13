@@ -3237,8 +3237,11 @@ function AppInner() {
       // local selection or acknowledge the action in another route/identity.
       throw new Error('Cloud configuration acknowledgement no longer owns the active selection');
     }
-    latestPersistedConfigRef.current = next;
+    // Persist before publishing to the ref: if saveConfig throws (e.g.
+    // localStorage failure), the rejected Cloud selection must not leak
+    // into the next agent change via latestPersistedConfigRef.
     saveConfig(next);
+    latestPersistedConfigRef.current = next;
     setConfig(next);
   }, []);
 

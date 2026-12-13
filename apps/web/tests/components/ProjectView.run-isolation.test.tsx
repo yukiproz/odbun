@@ -1121,7 +1121,9 @@ describe('ProjectView conversation run isolation', () => {
       await waitFor(() =>
         expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'),
       );
-      expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false);
+      await waitFor(() =>
+        expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false),
+      );
       fireEvent.click(screen.getByTestId('send-message'));
 
       await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
@@ -1259,7 +1261,9 @@ describe('ProjectView conversation run isolation', () => {
     await waitFor(() =>
       expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'),
     );
-    expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false);
+    await waitFor(() =>
+      expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false),
+    );
     fireEvent.click(screen.getByTestId('send-message'));
     await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
     expect(fetchAmrWalletSnapshot).not.toHaveBeenCalled();
@@ -2025,6 +2029,7 @@ describe('ProjectView conversation run isolation', () => {
   });
 
   it('notifies when a detached active run is terminal after returning to its conversation', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     renderProjectView();
 
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'));
@@ -3463,6 +3468,7 @@ describe('ProjectView conversation run isolation', () => {
   });
 
   it('notifies when a BYOK OpenCode chat completes without a daemon run status transition', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     listConversations.mockResolvedValue(
       conversations.map((conversation) => ({ ...conversation, sessionMode: 'chat' as const })),
     );

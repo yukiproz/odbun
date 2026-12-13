@@ -114,7 +114,7 @@ describe('DesignSystemPicker', () => {
     await waitFor(() => {
       expect(fetchDesignSystemMock).toHaveBeenCalledWith('clay', null);
     });
-    expect(screen.getByText('Friendly tactile product UI.')).toBeTruthy();
+    expect(await screen.findByText('Friendly tactile product UI.')).toBeTruthy();
 
     fireEvent.click(await screen.findByTestId('project-ds-picker-preview-expand'));
     expect(screen.getByRole('dialog')).toBeTruthy();
