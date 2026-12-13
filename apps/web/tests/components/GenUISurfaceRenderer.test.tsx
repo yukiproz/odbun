@@ -36,6 +36,13 @@ describe('GenUISurfaceRenderer', () => {
     );
     fireEvent.click(screen.getByTestId('genui-confirm'));
     await waitFor(() => expect(onAnswered).toHaveBeenCalledWith(true));
+    // submit() disables both buttons until onAnswered settles; clicking
+    // Cancel before it re-enables is a no-op on a disabled button, so
+    // await that final state first (the call above lands synchronously,
+    // the re-enable only after the awaited submit resolves).
+    await waitFor(() =>
+      expect(screen.getByTestId('genui-cancel')).not.toBeDisabled(),
+    );
     fireEvent.click(screen.getByTestId('genui-cancel'));
     await waitFor(() => expect(onAnswered).toHaveBeenLastCalledWith(false));
   });

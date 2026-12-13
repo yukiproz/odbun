@@ -446,9 +446,12 @@ describe('WhatsNewPopup cover readiness (OPEND-2966)', () => {
     });
     expect(screen.getByText('Design system sync')).toBeTruthy();
     expect(screen.queryByTestId('whats-new-cover')).toBeNull();
-    // Flush jsdom's 0ms selectionchange timer triggered by Dialog.focus(), then
-    // verify the 2500ms cover deadline timer was cleared on settlement.
-    await act(async () => { vi.advanceTimersByTime(0); });
+    // Drain the short harness timers Dialog mount/focus schedules (jsdom's
+    // 0ms selectionchange and the setup rAF shim's 16ms frame), then verify
+    // the 2500ms cover deadline timer was cleared on settlement. The drain
+    // window stays far below the deadline, so an uncleared deadline would
+    // still be counted here.
+    await act(async () => { vi.advanceTimersByTime(100); });
     expect(vi.getTimerCount()).toBe(0);
   });
 

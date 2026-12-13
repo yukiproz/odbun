@@ -321,10 +321,13 @@ describe('AssistantMessage feedback gate', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
+      // writeText is invoked synchronously, but the Copied! label only
+      // appears after the clipboard promise resolves and React re-renders;
+      // waiting on the call alone races that settlement (Bun harness).
       await waitFor(() => {
         expect(writeText).toHaveBeenCalledWith(message.content);
+        expect(screen.getByRole('button', { name: 'Copied!' })).toBeTruthy();
       });
-      expect(screen.getByRole('button', { name: 'Copied!' })).toBeTruthy();
     } finally {
       if (originalClipboard) {
         Object.defineProperty(navigator, 'clipboard', originalClipboard);
