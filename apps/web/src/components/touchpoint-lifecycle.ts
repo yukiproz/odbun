@@ -495,13 +495,16 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 */
 		let revalidating = false;
 		/**
-		 * A wake that arrived while the guard was only being held through its
-		 * post-answer macrotask (see `revalidateOnce`). It is not part of the
-		 * burst the completed attempt deduplicated — it is a later, separate
-		 * return to the page — so it is queued and asked when the guard
-		 * releases instead of being dropped until the next heartbeat.
+		 * A wake that arrived while an automatic attempt (heartbeat or
+		 * boundary probe) was in flight or its guard was being held through
+		 * the post-answer macrotask (see `revalidateOnce`). It is not part
+		 * of any burst that attempt deduplicated — it is a person returning
+		 * to the page — so it is queued and asked when the guard releases
+		 * instead of being dropped until the next heartbeat.
 		 */
 		let revalidateQueued = false;
+		/** Whether the attempt holding the guard was itself started by a wake. */
+		let revalidateFromWake = false;
 		/** When the current cycle began, so retries can be kept inside it. */
 		let cycleStart: Clock | null = null;
 		let status: LifecycleStatus = enabled && identity ? "loading" : null;
@@ -804,21 +807,25 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 * still collapses to one. A later, separate event may of course ask
 		 * again: that is a person coming back to the app, not a loop.
 		 */
-		const revalidateOnce = () => {
+		const revalidateOnce = (fromWake = false) => {
 			if (stopped || ended || document.hidden) return;
 			if (revalidating || request) {
-				// Queue only the guard-hold window: the attempt already answered
-				// (`request` is null) and the guard is being held purely so a
-				// coincident poll tick collapses into it. A wake in that window
-				// still gets its attempt, one macrotask later. While a request
-				// is genuinely in flight the wake is part of that attempt's
-				// burst and collapses as before. The poll tick itself never
-				// queues — it checks `revalidating` and stands down — so the
-				// heartbeat/poll coincidence still asks exactly once.
-				if (revalidating && !request) revalidateQueued = true;
+				// Queue a wake that lands on an automatic attempt: a heartbeat
+				// or boundary probe is not the person's return, so the wake is
+				// not part of a burst that attempt deduplicated — whether it
+				// arrives while the probe is still in flight or in the
+				// post-answer guard hold that exists so a coincident poll tick
+				// collapses into it. It gets its own attempt when the guard
+				// releases. A wake landing on a wake-started attempt IS that
+				// return's burst (online + focus + pageshow) and collapses as
+				// before. The poll tick itself never queues — it checks
+				// `revalidating` and stands down — so the heartbeat/poll
+				// coincidence still asks exactly once.
+				if (fromWake && revalidating && !revalidateFromWake) revalidateQueued = true;
 				return;
 			}
 			revalidating = true;
+			revalidateFromWake = fromWake;
 			void refresh().finally(() => {
 				// Hold the guard through the next macrotask. The heartbeat bound
 				// is a multiple of the poll interval, so a poll tick is due in
@@ -831,9 +838,10 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				clearTimeout(revalidateGuardTimer);
 				revalidateGuardTimer = setTimeout(() => {
 					revalidating = false;
+					revalidateFromWake = false;
 					if (revalidateQueued) {
 						revalidateQueued = false;
-						revalidateOnce();
+						revalidateOnce(true);
 					}
 				}, 0);
 			});
@@ -887,7 +895,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				// set aside and restore, because the daemon has reclaimed its
 				// package on the same schedule. There is nothing to come back to.
 				if (current && !live) revoke();
-				revalidateOnce();
+				revalidateOnce(true);
 				return;
 			}
 			if (live) void refresh();

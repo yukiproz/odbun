@@ -2872,6 +2872,16 @@ describe('App project creation routing', () => {
 
     render(<App />);
 
+    // The catalog button exists from the first frame, before the ambient
+    // workspace context settles; clicking then races the opening-scope
+    // witness and the route lands on the Unavailable surface instead of
+    // opening the bound row. Wait until the scoped project list proves
+    // the ws-1 context is the settled ambient identity, then open.
+    await waitFor(() => {
+      expect(mockedListProjects.mock.calls.some(
+        ([options]) => options?.workspaceContext?.workspaceId === 'ws-1',
+      )).toBe(true);
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Open catalog project' }));
 
     await waitFor(() => {

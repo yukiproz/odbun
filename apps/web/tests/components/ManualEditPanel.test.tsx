@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
 //
-// The jsdom environment is load-bearing even though each case swaps in its
-// own JSDOM globals below: react-dom feature-detects input-event support
-// (`isInputEventSupported`) once at module import, gated on a DOM existing.
-// Under the node environment that detection permanently selects the legacy
-// attachEvent polyfill path, so real `input`/`focusin` events dispatched by
-// changeValue/focusElement never reach React's onChange/onFocus (and the
-// focusin dispatch throws inside the polyfill). With a DOM present at import
-// the modern path is selected and the swapped-in document works normally.
+// The jsdom environment is load-bearing: react-dom feature-detects
+// input-event support (`isInputEventSupported`) once at module import,
+// gated on a DOM existing. Under the node environment that detection
+// permanently selects the legacy attachEvent polyfill path, so real
+// `input`/`focusin` events dispatched by changeValue/focusElement never
+// reach React's onChange/onFocus (and the focusin dispatch throws inside
+// the polyfill). Cases therefore render into the environment's own
+// document: swapping in a private JSDOM's globals no longer works under
+// Vitest 5/jsdom 31, where the environment `document` global is
+// getter-only once `window` is replaced.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import type { CSSProperties } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { JSDOM } from 'jsdom';
 import { ManualEditPanel, emptyManualEditDraft, manualEditPatchSummary, normalizeManualEditStyles, type ManualEditDraft } from '../../src/components/ManualEditPanel';
 import type { ProjectDesignTokenSuggestion, ProjectDesignTokenSuggestionProp } from '../../src/providers/registry';
 import { emptyManualEditStyles, type ManualEditPatch, type ManualEditStyles, type ManualEditTarget } from '../../src/edit-mode/types';
@@ -49,26 +50,21 @@ type OnResetDraft = () => void;
 type OnHistoryAction = () => void;
 
 describe('ManualEditPanel', () => {
-  let dom: JSDOM;
+  let dom: { window: Window & typeof globalThis };
   let host: HTMLDivElement;
   let root: Root;
 
   beforeEach(() => {
-    dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>');
-    globalThis.window = dom.window as unknown as Window & typeof globalThis;
-    globalThis.document = dom.window.document;
-    globalThis.HTMLElement = dom.window.HTMLElement;
+    dom = { window: globalThis.window };
+    document.body.innerHTML = '<div id="root"></div>';
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    host = dom.window.document.querySelector('#root') as HTMLDivElement;
+    host = document.querySelector('#root') as HTMLDivElement;
     root = createRoot(host);
   });
 
   afterEach(() => {
     act(() => root.unmount());
-    dom.window.close();
-    Reflect.deleteProperty(globalThis, 'window');
-    Reflect.deleteProperty(globalThis, 'document');
-    Reflect.deleteProperty(globalThis, 'HTMLElement');
+    document.body.innerHTML = '';
     Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
   });
 

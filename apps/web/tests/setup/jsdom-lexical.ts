@@ -185,12 +185,19 @@ if (typeof window !== 'undefined' && typeof URL !== 'undefined') {
 // Trade-off: no paint alignment, which jsdom never provided anyway. Suites
 // that stub rAF keep working and restore to this shim.
 if (typeof window !== 'undefined') {
+  const frameWindow = window;
   let nextFrameId = 0;
   const frameTimers = new Map<number, ReturnType<typeof setTimeout>>();
   const requestAnimationFrameShim = (callback: FrameRequestCallback): number => {
     const id = ++nextFrameId;
     const timer = setTimeout(() => {
       frameTimers.delete(id);
+      // A frame belongs to the window it was requested on. If that
+      // environment has been torn down (Vitest removes the jsdom globals
+      // between files while this timer is still pending), the frame
+      // never paints: firing the callback would run component code
+      // against a missing `window` and surface as an unhandled error.
+      if (globalThis.window !== frameWindow) return;
       callback(performance.now());
     }, 16);
     frameTimers.set(id, timer);

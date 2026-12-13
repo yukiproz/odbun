@@ -47,6 +47,8 @@ const chatPaneHarness = vi.hoisted(() => ({
   onStop: null as null | (() => void),
   onTabsStateChange: null as null | ((state: { tabs: string[]; active: string | null }) => void),
   activeTab: null as string | null,
+  viewerOnly: undefined as boolean | undefined,
+  activeConversationId: undefined as string | null | undefined,
   openRequestNames: [] as string[],
   messages: [] as ChatMessage[],
 }));
@@ -134,14 +136,20 @@ vi.mock('../../src/components/ChatPane', () => ({
     messages,
     onSend,
     onStop,
+    viewerOnly,
+    activeConversationId,
   }: {
     messages: ChatMessage[];
     onSend: typeof chatPaneHarness.onSend;
     onStop: typeof chatPaneHarness.onStop;
+    viewerOnly?: boolean;
+    activeConversationId?: string | null;
   }) => {
     chatPaneHarness.messages = messages;
     chatPaneHarness.onSend = onSend;
     chatPaneHarness.onStop = onStop;
+    chatPaneHarness.viewerOnly = viewerOnly;
+    chatPaneHarness.activeConversationId = activeConversationId;
     return null;
   },
 }));
@@ -544,6 +552,8 @@ describe('ProjectView daemon reattach restore', () => {
     chatPaneHarness.activeTab = null;
     chatPaneHarness.openRequestNames = [];
     chatPaneHarness.messages = [];
+    chatPaneHarness.viewerOnly = undefined;
+    chatPaneHarness.activeConversationId = undefined;
     window.sessionStorage.clear();
   });
 
@@ -686,7 +696,14 @@ describe('ProjectView daemon reattach restore', () => {
     });
 
     renderProjectView();
-    await waitFor(() => expect(chatPaneHarness.onSend).toBeTruthy());
+    // onSend is exposed before workspace scope/conversation load settle;
+    // sending while still viewer-only (or with no active conversation)
+    // never reaches the daemon stream, so wait for the settled state.
+    await waitFor(() => {
+      expect(chatPaneHarness.onSend).toBeTruthy();
+      expect(chatPaneHarness.viewerOnly).toBe(false);
+      expect(chatPaneHarness.activeConversationId).toBe('conv-1');
+    });
 
     void chatPaneHarness.onSend!('Build the requested design', [], []);
     await waitFor(() => expect(streamOptions).not.toBeNull());
@@ -756,7 +773,14 @@ describe('ProjectView daemon reattach restore', () => {
     });
 
     renderProjectView({ resolvedDir: '/tmp/projects/project-1' });
-    await waitFor(() => expect(chatPaneHarness.onSend).toBeTruthy());
+    // onSend is exposed before workspace scope/conversation load settle;
+    // sending while still viewer-only (or with no active conversation)
+    // never reaches the daemon stream, so wait for the settled state.
+    await waitFor(() => {
+      expect(chatPaneHarness.onSend).toBeTruthy();
+      expect(chatPaneHarness.viewerOnly).toBe(false);
+      expect(chatPaneHarness.activeConversationId).toBe('conv-1');
+    });
     await waitFor(() => expect(fetchProjectFiles).toHaveBeenCalled());
 
     let resolveHtmlWriteRefresh!: (files: typeof afterFiles) => void;
@@ -1985,7 +2009,14 @@ describe('ProjectView daemon reattach restore', () => {
       });
 
     renderProjectView();
-    await waitFor(() => expect(chatPaneHarness.onSend).toBeTruthy());
+    // onSend is exposed before workspace scope/conversation load settle;
+    // sending while still viewer-only (or with no active conversation)
+    // never reaches the daemon stream, so wait for the settled state.
+    await waitFor(() => {
+      expect(chatPaneHarness.onSend).toBeTruthy();
+      expect(chatPaneHarness.viewerOnly).toBe(false);
+      expect(chatPaneHarness.activeConversationId).toBe('conv-1');
+    });
 
     await chatPaneHarness.onSend!('first run', [], []);
     await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
@@ -2062,7 +2093,14 @@ describe('ProjectView daemon reattach restore', () => {
       });
 
     renderProjectView();
-    await waitFor(() => expect(chatPaneHarness.onSend).toBeTruthy());
+    // onSend is exposed before workspace scope/conversation load settle;
+    // sending while still viewer-only (or with no active conversation)
+    // never reaches the daemon stream, so wait for the settled state.
+    await waitFor(() => {
+      expect(chatPaneHarness.onSend).toBeTruthy();
+      expect(chatPaneHarness.viewerOnly).toBe(false);
+      expect(chatPaneHarness.activeConversationId).toBe('conv-1');
+    });
     await waitFor(() => expect(fetchProjectFiles).toHaveBeenCalled());
 
     let resolveFirstFinalRefresh: ((files: typeof projectFiles) => void) | null = null;
@@ -2158,7 +2196,14 @@ describe('ProjectView daemon reattach restore', () => {
       });
 
     renderProjectView();
-    await waitFor(() => expect(chatPaneHarness.onSend).toBeTruthy());
+    // onSend is exposed before workspace scope/conversation load settle;
+    // sending while still viewer-only (or with no active conversation)
+    // never reaches the daemon stream, so wait for the settled state.
+    await waitFor(() => {
+      expect(chatPaneHarness.onSend).toBeTruthy();
+      expect(chatPaneHarness.viewerOnly).toBe(false);
+      expect(chatPaneHarness.activeConversationId).toBe('conv-1');
+    });
     await waitFor(() => expect(chatPaneHarness.onStop).toBeTruthy());
 
     void chatPaneHarness.onSend!('first run', [], []);
