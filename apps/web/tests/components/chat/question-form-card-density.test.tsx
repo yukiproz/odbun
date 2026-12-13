@@ -43,6 +43,9 @@ const PRIMITIVES = readFileSync(
   resolve(HERE, '../../../src/styles/primitives.css'),
   'utf-8',
 );
+// jsdom 31 substitutes var(): the token layer must be present or
+// color: var(--text) reads back as inherited black.
+const TOKENS = readFileSync(resolve(HERE, '../../../src/styles/tokens.css'), 'utf-8');
 
 /** 稿子写死的竖线单位:`.opts.mod-stack` 的 6 + `.opt` 的 5。 */
 const RAIL = 11;
@@ -50,7 +53,7 @@ const RAIL = 11;
 beforeAll(() => {
   // 整表原样注进去,不切片 —— 切片等于自己挑对手
   const style = document.createElement('style');
-  style.textContent = [PRIMITIVES, CSS]
+  style.textContent = [TOKENS, PRIMITIVES, CSS]
     .map((sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, ''))
     .join('\n');
   document.head.append(style);
@@ -213,7 +216,7 @@ describe('OPEND-2401 · 必填角标与「下一步」的可读性', () => {
     // 两边都钉死具体值 —— `not.toBe('var(--text-muted)')` 在属性压根没落下来
     // (空串)时会永真,那种断言从没红过,也就证明不了任何事
     expect(cs.fontSize, '10px 太小,用户反馈「不容易看清」').toBe('11px');
-    expect(cs.color, '还停在 --text-muted 这一档').toBe('var(--text)');
+    expect(cs.color, '还停在 --text-muted 这一档').toBe('rgb(73, 73, 73)'); // --text #494949 resolved
     // 细圈也要跟着抬一档。这条只能看规则原文:jsdom 会把 `border` 简写拆开,
     // 而它不认 `var()`,`borderTopColor` 一律读回 `rgba(0, 0, 0, 0)` —— 拿它断言
     // 等于断言一个常量。

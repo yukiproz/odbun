@@ -37,13 +37,71 @@ afterEach(() => {
 // powers the project composer be exercised under jsdom on the homepage.
 
 if (typeof window !== 'undefined') {
-  if (typeof window.matchMedia !== 'function') {
-    window.matchMedia = (query) => ({
-      matches: false, media: query, onchange: null,
-      addListener: () => {}, removeListener: () => {},
-      addEventListener: () => {}, removeEventListener: () => {},
-      dispatchEvent: () => false,
-    });
+  // jsdom 31.1 added a real matchMedia evaluated against its default
+  // 1024px viewport, so width queries like (max-width: 1080px) suddenly
+  // match and components render their collapsed form. The suite was
+  // written against the deterministic stub below (wide window, no
+  // reduced-motion/dark preference); keep that contract explicitly
+  // instead of inheriting jsdom's viewport. Tests that need a matching
+  // query stub matchMedia themselves.
+  window.matchMedia = (query) => ({
+    matches: false, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }) as typeof window.matchMedia;
+  // jsdom 31.1 added pointer capture, but it throws NotFoundError for
+  // synthetic pointerIds (no active pointer), where the previously
+  // absent method made `setPointerCapture?.()` a no-op in components.
+  // Synthetic events in tests never hold a real pointer, so capture is
+  // a no-op here; components' drag logic is driven by the move/up
+  // events the tests dispatch.
+  if (typeof Element !== 'undefined') {
+    Element.prototype.setPointerCapture = () => {};
+    Element.prototype.releasePointerCapture = () => {};
+    Element.prototype.hasPointerCapture = () => false;
+  }
+  // jsdom 31's selector engine no longer tracks :hover from mouseover
+  // events (the nwsapi engine did), so `el.matches(':hover')` is always
+  // false and every cascade test that hovers an element measures the
+  // rest state. Restore the old observable behaviour: track the last
+  // mouseover target (hover applies to it and its ancestors, per spec)
+  // and answer :hover in matches() from that state. The marker
+  // attribute is only present while an element is hovered.
+  if (typeof Element !== 'undefined' && typeof document !== 'undefined') {
+    let hovered: Element | null = null;
+    let markerSyncedFor: Element | null | undefined;
+    const syncHoverMarker = () => {
+      if (hovered && !hovered.isConnected) hovered = null;
+      if (markerSyncedFor === hovered) return;
+      markerSyncedFor = hovered;
+      for (const el of document.querySelectorAll('[data-od-test-hover]')) {
+        if (!hovered || (el !== hovered && !el.contains(hovered))) {
+          el.removeAttribute('data-od-test-hover');
+        }
+      }
+      for (let el: Element | null = hovered; el; el = el.parentElement) {
+        el.setAttribute('data-od-test-hover', '');
+      }
+    };
+    document.addEventListener('mouseover', (event) => {
+      hovered = event.target instanceof Element ? event.target : null;
+      syncHoverMarker();
+    }, true);
+    document.addEventListener('mouseout', (event) => {
+      const next = (event as MouseEvent).relatedTarget;
+      hovered = next instanceof Element ? next : null;
+      syncHoverMarker();
+    }, true);
+    const nativeMatches = Element.prototype.matches;
+    Element.prototype.matches = function (selector: string): boolean {
+      if (!selector.includes(':hover')) return nativeMatches.call(this, selector);
+      syncHoverMarker();
+      return nativeMatches.call(
+        this,
+        selector.replace(/:hover(?![\w-])/g, '[data-od-test-hover]'),
+      );
+    };
   }
   const zeroRect = (): DOMRect => ({
     x: 0,

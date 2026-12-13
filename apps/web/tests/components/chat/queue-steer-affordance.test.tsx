@@ -110,7 +110,10 @@ describe('队列行的「引导对话」可供性', () => {
     expect(steerStyle.width).toBe('auto');
     // 纯图标形态下盒子不能比别的动作键小,所以留一条地板。
     expect(steerStyle.minWidth).toBe('22px');
-    expect(steerStyle.display).toBe('inline-flex');
+    // Declared inline-flex, but as a flex item its computed display is
+    // blockified to flex (jsdom 31 applies blockification; 29 did not).
+    expect(steerStyle.display).toBe('flex');
+    expect(CHAT_CSS).toMatch(/\.chat-queued-send-action-steer\s*\{[^}]*display:\s*inline-flex/);
     expect(steerStyle.gap).toBe('4px');
     expect(steerStyle.paddingLeft).toBe('4px');
     expect(steerStyle.paddingRight).toBe('4px');

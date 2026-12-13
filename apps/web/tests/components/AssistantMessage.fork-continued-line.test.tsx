@@ -160,7 +160,9 @@ describe('分叉脚注的静音色(层叠意义上的)', () => {
     const { container } = renderForked();
     const note = container.querySelector<HTMLElement>('[data-testid="assistant-fork-note"]')!;
 
-    expect(getComputedStyle(note).color).toBe('var(--chat-message-muted-ink)');
+    // jsdom 31 substitutes var() in computed values: the muted token
+    // (#a3a3a3, asserted below) now reads back as its resolved rgb().
+    expect(getComputedStyle(note).color).toBe('rgb(163, 163, 163)');
     expect(getComputedStyle(note).getPropertyValue('--chat-message-muted-ink').trim())
       .toBe('#a3a3a3');
   });

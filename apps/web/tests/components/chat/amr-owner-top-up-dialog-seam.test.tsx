@@ -70,6 +70,12 @@ function localize(cssText: string, styles: Record<string, string>): string {
   });
 }
 
+// jsdom 31 substitutes var() through the whole chain: --chat-bg is
+// var(--bg), so without the global token layer it reads back as ''
+// even inside the seam. Inject tokens + base ahead of the seam, in
+// product order.
+const tokensCss = readFileSync(resolve(SRC, 'styles/tokens.css'), 'utf8');
+const baseCss = readFileSync(resolve(SRC, 'styles/base.css'), 'utf8');
 const seamCss = localize(
   readFileSync(resolve(SRC, 'components/chat/ChatRoot.module.css'), 'utf8'),
   chatRootStyles as unknown as Record<string, string>,
@@ -98,7 +104,7 @@ beforeEach(() => {
   window.localStorage.setItem('open-design:locale', 'zh-CN');
   window.localStorage.setItem('open-design:locale-source', 'manual');
   styleEl = document.createElement('style');
-  styleEl.textContent = `${seamCss}\n${dialogCss}`;
+  styleEl.textContent = `${tokensCss}\n${baseCss}\n${seamCss}\n${dialogCss}`;
   document.head.appendChild(styleEl);
 });
 
@@ -151,15 +157,17 @@ describe('先证明这把尺子能照出缺陷', () => {
     outside.remove();
   });
 
-  it('量 background 是量不出来的 —— jsdom 不做 var() 代入,那个读数会假绿', () => {
+  it('接缝之内 background 读得出解析值(jsdom 31 做 var() 代入)', () => {
     const seam = document.createElement('div');
     seam.className = (chatRootStyles as unknown as Record<string, string>).vars!;
     const modal = document.createElement('div');
     modal.className = (dialogStyles as unknown as Record<string, string>).modal!;
     seam.appendChild(modal);
     document.body.appendChild(seam);
-    // 接缝之内、变量解析得出来,`background` 照样是透明的 —— 所以判据不能钉在它身上
-    expect(getComputedStyle(modal).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    // jsdom 31 does substitute var(): inside the seam the modal ground
+    // (--chat-bg-panel -> #fafafa) now reads back resolved, which is a
+    // stronger signal than the old transparent reading.
+    expect(getComputedStyle(modal).backgroundColor).toBe('rgb(250, 250, 250)');
     seam.remove();
   });
 

@@ -425,6 +425,24 @@ export function expand(prop: string, value: string): Array<[string, string]> {
 /** 没有任何规则给出这个属性 —— 和「给了但值是 auto」是两件事,必须分得开。 */
 export const UNSET = '<unset>';
 
+/**
+ * CSS Modules `:global(X)` is compile-time syntax: in production the
+ * wrapper is stripped and X matches as-is. Raw stylesheet text still
+ * carries the wrapper and jsdom 31's selector parser rejects it
+ * (jsdom 29 tolerated it), so unwrap before matching. Exported for the
+ * per-file rulers that match selectors themselves.
+ */
+export function unwrapGlobal(selector: string): string {
+  let out = selector;
+  for (;;) {
+    const at = out.indexOf(':global(');
+    if (at < 0) return out;
+    const open = at + ':global'.length;
+    const close = closerAt(out, open, ')');
+    out = out.slice(0, at) + out.slice(open + 1, close) + out.slice(close + 1);
+  }
+}
+
 export interface Resolver {
   rules: Rule[];
   /** 元素上每个目标属性的胜出值(已解 var);没人给的读回 {@link UNSET}。 */
@@ -484,21 +502,7 @@ export function createResolver(
    * 碰巧合法(`li` / `td` / `.ds-modal-backdrop` …)从而把规则安到一批无关元素上。
    * 校准用例见 `chat-mirror-cascade.matching.test.ts`。
    */
-  // CSS Modules `:global(X)` is compile-time syntax: in production the
-  // wrapper is stripped and X matches as-is. The raw stylesheet text this
-  // helper reads still carries the wrapper, and jsdom 31's selector parser
-  // rejects it (jsdom 29 tolerated it), so unwrap before matching. The
-  // unwrapped branch is also what specificity() should weigh.
-  const unwrapGlobal = (selector: string): string => {
-    let out = selector;
-    for (;;) {
-      const at = out.indexOf(':global(');
-      if (at < 0) return out;
-      const open = at + ':global'.length;
-      const close = closerAt(out, open, ')');
-      out = out.slice(0, at) + out.slice(open + 1, close) + out.slice(close + 1);
-    }
-  };
+  // :global() unwrapping: see unwrapGlobal above.
 
   const matchingBranch = (rule: Rule, el: Element): string | undefined =>
     splitList(rule.selector)

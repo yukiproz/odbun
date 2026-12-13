@@ -238,6 +238,9 @@ const mockedUploadProjectFiles = vi.mocked(uploadProjectFiles);
 const mockedWriteProjectTextFile = vi.mocked(writeProjectTextFile);
 const chatCss = readFileSync(join(process.cwd(), 'src/styles/chat.css'), 'utf8');
 const routinesCss = readFileSync(join(process.cwd(), 'src/styles/viewer/routines.css'), 'utf8');
+// jsdom 31 substitutes var(): without the token layer the isolation
+// rules' var(--bg-fill-tertiary)/var(--text-muted) read back invalid.
+const tokensCss = readFileSync(join(process.cwd(), 'src/styles/tokens.css'), 'utf8');
 
 let root: Root | null = null;
 let host: HTMLDivElement | null = null;
@@ -525,9 +528,9 @@ function installComposerIsolationCss() {
     ['body.od-quick-switcher-open .chat-composer-fixed-layer .composer-send:disabled', routinesCss],
   ] as const;
   composerCssStyle = document.createElement('style');
-  composerCssStyle.textContent = rules
+  composerCssStyle.textContent = `${tokensCss}\n${rules
     .map(([selector, css]) => `${selector} {${cssDeclarations(css, selector)}}`)
-    .join('\n');
+    .join('\n')}`;
   document.head.appendChild(composerCssStyle);
 }
 
@@ -758,12 +761,15 @@ describe('FileWorkspace quick switcher visual isolation', () => {
     expect(getComputedStyle(composerControl).pointerEvents).toBe('none');
     expect(getComputedStyle(composerShell).boxShadow).toBe('none');
     expect(getComputedStyle(composerShell).borderColor).toBe('rgba(0, 0, 0, 0)');
-    expect(getComputedStyle(composerInputWrap).background).toBe('var(--bg-fill-tertiary)');
+    expect(getComputedStyle(composerInputWrap).backgroundColor).toBe('rgba(0, 0, 0, 0.03)'); // --bg-fill-tertiary resolved
     expect(getComputedStyle(composerInputWrap).borderColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(composerInputWrap).boxShadow).toBe('none');
-    expect(getComputedStyle(composerControl).color).toBe('var(--text-muted)');
+    expect(getComputedStyle(composerControl).color).toBe('rgb(92, 92, 92)'); // --text-muted #5c5c5c resolved
     expect(getComputedStyle(composerControl).caretColor).toBe('rgba(0, 0, 0, 0)');
-    expect(getComputedStyle(composerPlaceholder).color).toBe('color-mix(in srgb, var(--text-muted) 72%, transparent)');
+    // color-mix() of --text-muted at 72%: jsdom 31 resolves it to a
+    // color(srgb ...) serialization; pin the alpha and the declaration.
+    expect(getComputedStyle(composerPlaceholder).color).toContain('/ 0.72');
+    expect(routinesCss).toContain('color: color-mix(in srgb, var(--text-muted) 72%, transparent)');
     for (const toolbarControl of [
       designSystemTrigger,
       stagedContext,
@@ -786,10 +792,10 @@ describe('FileWorkspace quick switcher visual isolation', () => {
       expect(getComputedStyle(toolbarControl).borderColor).toBe('rgba(0, 0, 0, 0)');
       expect(getComputedStyle(toolbarControl).boxShadow).toBe('none');
     }
-    expect(getComputedStyle(stagedContextKind).color).toBe('var(--text-muted)');
-    expect(getComputedStyle(stagedFileName).color).toBe('var(--text-muted)');
-    expect(getComputedStyle(stagedCommentStrong).color).toBe('var(--text-muted)');
-    expect(getComputedStyle(stagedCommentSpan).color).toBe('var(--text-muted)');
+    expect(getComputedStyle(stagedContextKind).color).toBe('rgb(92, 92, 92)');
+    expect(getComputedStyle(stagedFileName).color).toBe('rgb(92, 92, 92)');
+    expect(getComputedStyle(stagedCommentStrong).color).toBe('rgb(92, 92, 92)');
+    expect(getComputedStyle(stagedCommentSpan).color).toBe('rgb(92, 92, 92)');
 
     fireEvent.keyDown(window, { key: 'Escape' });
 
@@ -810,7 +816,7 @@ describe('FileWorkspace quick switcher visual isolation', () => {
      * 可 jsdom 解析不了 `color-mix`,那一格现在返回 `rgba(0, 0, 0, 0)` ——
      * 钉具体颜色等于钉住了 jsdom 的解析能力,不是钉住产品行为。
      */
-    expect(getComputedStyle(composerInputWrap).background).not.toBe('var(--bg-fill-tertiary)');
+    expect(getComputedStyle(composerInputWrap).backgroundColor).not.toBe('rgba(0, 0, 0, 0.03)');
   });
 });
 

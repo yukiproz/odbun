@@ -39,10 +39,13 @@ const CSS = readFileSync(
   resolve(HERE, '../../../src/styles/viewer/composio.css'),
   'utf-8',
 );
+// jsdom 31 substitutes var(): without the token layer --radius-2xl /
+// --brand-text are undefined and the declarations read back invalid.
+const TOKENS = readFileSync(resolve(HERE, '../../../src/styles/tokens.css'), 'utf-8');
 
 beforeAll(() => {
   const style = document.createElement('style');
-  style.textContent = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  style.textContent = `${TOKENS}\n${CSS}`.replace(/\/\*[\s\S]*?\*\//g, '');
   document.head.append(style);
 });
 
@@ -84,7 +87,7 @@ describe('「已确认」陈述块的底', () => {
     // jsdom 把 `transparent` 规范化成 `rgba(0, 0, 0, 0)`,两种写法都算「不铺底」;
     // 读 `background` 简写优先 —— jsdom 不解析 `var()`,铺了 token 底时只有它带值
     expect(['transparent', 'rgba(0, 0, 0, 0)'], '那块又铺回了一层底').toContain(cs.background || cs.backgroundColor);
-    expect(cs.borderRadius).toBe('var(--answered-radius)');
+    expect(cs.borderRadius).toBe('16px'); // var(--answered-radius) -> --radius-2xl, resolved
   });
 
   it('不读浮动卡 token,也不带边和阴影', () => {
@@ -120,7 +123,7 @@ describe('「已确认」陈述块的底', () => {
     const block = answered();
     const cs = getComputedStyle(block);
     // 稿子把这两个数存在自定义属性里,我们照做 —— 变体只换属性,不重写整条规则
-    expect(cs.getPropertyValue('--answered-radius').trim()).toBe('var(--radius-2xl)');
+    expect(cs.getPropertyValue('--answered-radius').trim()).toBe('16px'); // --radius-2xl resolved
     expect(cs.getPropertyValue('--answered-padding').trim()).toBe('12px');
     // 裸 16px 会绕开 token 层,主题换圆角档时这块跟不上
     const rule = CSS.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -128,6 +131,8 @@ describe('「已确认」陈述块的底', () => {
       .find((chunk) => chunk.includes('.answered {'));
     expect(rule, '找不到 `.answered` 那条规则').toBeTruthy();
     expect(rule!, '16px 被写成了字面值').not.toMatch(/--answered-radius:\s*16px/);
+    expect(rule!).toMatch(/--answered-radius:\s*var\(--radius-2xl\)/);
+    expect(rule!).toMatch(/border-radius:\s*var\(--answered-radius\)/);
   });
 
   it('带缩略图的视觉方向答案降到 12px 那一档', () => {
@@ -147,16 +152,16 @@ describe('「已确认」陈述块的底', () => {
       block.classList.contains('mod-visual-answer'),
       '带缩略图的那档没挂上 `mod-visual-answer`',
     ).toBe(true);
-    expect(getComputedStyle(block).getPropertyValue('--answered-radius').trim()).toBe(
-      'var(--radius-lg)',
-    );
+    // --radius-lg resolved (12px); the variant declaration is pinned in text.
+    expect(getComputedStyle(block).getPropertyValue('--answered-radius').trim()).toBe('12px');
+    expect(CSS).toMatch(/\.answered\.mod-visual-answer\s*\{[^}]*--answered-radius:\s*var\(--radius-lg\)/);
   });
 
   it('「已确认」是绿字,而且不挂勾', () => {
     const block = answered();
     const k = block.querySelector<HTMLElement>('.k');
     expect(k, '找不到 `.k`').toBeTruthy();
-    expect(getComputedStyle(k!).color).toBe('var(--brand-text)');
+    expect(getComputedStyle(k!).color).toBe('rgb(13, 84, 0)'); // --brand-text #0d5400 resolved
     // 稿子 2116-2121:绿色已经说完「这件事定了」,再挂一枚勾会混进旁边那一列绿勾
     expect(k!.querySelector('svg'), '「已确认」挂了图标 —— 稿子明确写了不加勾').toBeNull();
     expect(k!.querySelector('img')).toBeNull();

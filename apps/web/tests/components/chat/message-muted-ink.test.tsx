@@ -25,6 +25,13 @@ const CHAT_CSS = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), '../../../src/styles/chat.css'),
   'utf-8',
 );
+// jsdom 31 substitutes var() in computed values, so the token layer the
+// chat sheet references (--text-strong in the dark scope) must be
+// present or the custom property reads back as the empty string.
+const TOKENS_CSS = readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), '../../../src/styles/tokens.css'),
+  'utf-8',
+);
 
 const USER_MESSAGE = `
   <div class="msg user" id="msg">
@@ -41,7 +48,7 @@ const USER_MESSAGE = `
 
 beforeAll(() => {
   const style = document.createElement('style');
-  style.textContent = CHAT_CSS;
+  style.textContent = `${TOKENS_CSS}\n${CHAT_CSS}`;
   document.head.appendChild(style);
 });
 
@@ -62,8 +69,11 @@ describe('用户气泡', () => {
     // 所以只留一个出处 —— 断言的就是那个出处最终算出来的值。
     expect(getComputedStyle(bubble).getPropertyValue('--chat-user-bubble-ground').trim())
       .toBe('#121212');
+    // --bub-bg aliases the ground token; jsdom 31 reads it back resolved,
+    // so pin the alias in the declaration text as well.
     expect(getComputedStyle(bubble).getPropertyValue('--bub-bg').trim())
-      .toBe('var(--chat-user-bubble-ground)');
+      .toBe('#121212');
+    expect(CHAT_CSS).toMatch(/--bub-bg:\s*var\(--chat-user-bubble-ground\)/);
   });
 
   it('暗色下不能是那枚近黑 —— 白字压在近黑底上会看不见', () => {
@@ -72,7 +82,10 @@ describe('用户气泡', () => {
     const bubble = document.getElementById('bubble')!;
     const ground = getComputedStyle(bubble).getPropertyValue('--chat-user-bubble-ground').trim();
     expect(ground).not.toBe('#121212');
-    expect(ground).toBe('var(--text-strong)');
+    // Dark ground aliases --text-strong (#fafafa in the dark token scope),
+    // read back resolved under jsdom 31.
+    expect(ground).toBe('#fafafa');
+    expect(CHAT_CSS).toMatch(/--chat-user-bubble-ground:\s*var\(--text-strong\)/);
   });
 
   it('正文是 medium', () => {
@@ -86,8 +99,8 @@ describe('消息旁的静音动作层', () => {
     mount();
     const time = document.getElementById('time')!;
     const copy = document.getElementById('copy')!;
-    expect(getComputedStyle(time).color).toBe('var(--chat-message-muted-ink)');
-    expect(getComputedStyle(copy).color).toBe('var(--chat-message-muted-ink)');
+    expect(getComputedStyle(time).color).toBe('rgb(163, 163, 163)'); // --chat-message-muted-ink resolved
+    expect(getComputedStyle(copy).color).toBe('rgb(163, 163, 163)');
     expect(getComputedStyle(time).getPropertyValue('--chat-message-muted-ink').trim())
       .toBe('#a3a3a3');
   });
@@ -95,7 +108,7 @@ describe('消息旁的静音动作层', () => {
   it('fork 脚注也在这一档 —— 稿子把 token 定义在 `.msg-act, .fb, .fork-note` 上', () => {
     document.body.innerHTML = '<div class="fork-note" id="fork">从这里另起一个会话</div>';
     const fork = document.getElementById('fork')!;
-    expect(getComputedStyle(fork).color).toBe('var(--chat-message-muted-ink)');
+    expect(getComputedStyle(fork).color).toBe('rgb(163, 163, 163)');
     expect(getComputedStyle(fork).getPropertyValue('--chat-message-muted-ink').trim())
       .toBe('#a3a3a3');
   });
