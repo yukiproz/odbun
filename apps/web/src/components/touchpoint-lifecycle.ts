@@ -472,6 +472,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		let boundaryTimer: ReturnType<typeof setTimeout> | undefined;
 		let retryTimer: ReturnType<typeof setTimeout> | undefined;
 		let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
+		let revalidateGuardTimer: ReturnType<typeof setTimeout> | undefined;
 		let retryIndex = 0;
 		/**
 		 * OPEND-3436. True while the runtime is not being reached — whether a
@@ -799,7 +800,18 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			if (stopped || ended || document.hidden || revalidating || request) return;
 			revalidating = true;
 			void refresh().finally(() => {
-				revalidating = false;
+				// Hold the guard through the next macrotask. The heartbeat bound
+				// is a multiple of the poll interval, so a poll tick is due in
+				// the same moment the heartbeat probes; when the probe's answer
+				// lands in the microtask checkpoint between those two timer
+				// tasks, `offline` has already flipped back and the tick would
+				// ask a second time for the same recovery. Releasing the guard
+				// on a timer lets that coincident tick see the attempt it is
+				// meant to collapse into, whichever of the two timers runs first.
+				clearTimeout(revalidateGuardTimer);
+				revalidateGuardTimer = setTimeout(() => {
+					revalidating = false;
+				}, 0);
 			});
 		};
 		/**
@@ -862,7 +874,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		// A tick is a question the network cannot answer while it is down, so the
 		// interval stands down and recovery is event-driven until it is back.
 		const interval = setInterval(() => {
-			if (offline || inputs.current.pauseAutomaticRequests?.()) return;
+			if (offline || revalidating || inputs.current.pauseAutomaticRequests?.()) return;
 			void refresh();
 		}, POLL_MS);
 		window.addEventListener("focus", resume);
@@ -874,6 +886,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			stopped = true;
 			revoke();
 			clearTimeout(retryTimer);
+			clearTimeout(revalidateGuardTimer);
 			stopServerFaultHeartbeat();
 			clearInterval(interval);
 			window.removeEventListener("focus", resume);
@@ -921,9 +934,10 @@ export type TouchpointVisibilityWatch = Readonly<{
  * frame scheduled in the same continuation as that state update can run before
  * React commits it — the host is then still `display: none` and reports no box.
  * Because the old callers never looked again, that one lost sample permanently
- * suppressed the receipt for the whole session. Three sources can change the
- * answer, so all three re-check: layout (`ResizeObserver`, which also fires the
- * initial observation), page visibility, and the caller's own re-mount.
+ * suppressed the receipt for the whole session. The sources that can change
+ * the answer all re-check: layout (`ResizeObserver`, which also fires the
+ * initial observation), the DOM commit that unhides the host or an ancestor,
+ * page visibility, and the caller's own re-mount.
  */
 export function watchTouchpointVisibility({
 	element,
@@ -936,6 +950,7 @@ export function watchTouchpointVisibility({
 	let stopped = false;
 	let frame: number | undefined;
 	let observer: ResizeObserver | undefined;
+	let mutations: MutationObserver | undefined;
 	let slowTimer: ReturnType<typeof setTimeout> | undefined;
 	const stop = () => {
 		if (stopped) return;
@@ -943,25 +958,29 @@ export function watchTouchpointVisibility({
 		if (frame !== undefined) cancelAnimationFrame(frame);
 		frame = undefined;
 		observer?.disconnect();
+		mutations?.disconnect();
 		if (slowTimer !== undefined) clearTimeout(slowTimer);
 		document.removeEventListener("visibilitychange", check);
+	};
+	const sample = () => {
+		if (stopped || recorded) return;
+		if (
+			!isCurrent() ||
+			document.hidden ||
+			!element.isConnected ||
+			element.hidden ||
+			element.getClientRects().length === 0
+		)
+			return;
+		recorded = true;
+		stop();
+		onVisible();
 	};
 	function check() {
 		if (stopped || recorded || frame !== undefined) return;
 		frame = requestAnimationFrame(() => {
 			frame = undefined;
-			if (stopped || recorded) return;
-			if (
-				!isCurrent() ||
-				document.hidden ||
-				!element.isConnected ||
-				element.hidden ||
-				element.getClientRects().length === 0
-			)
-				return;
-			recorded = true;
-			stop();
-			onVisible();
+			sample();
 		});
 	}
 	// Layout is the strongest signal but the only optional one: a host without
@@ -970,6 +989,22 @@ export function watchTouchpointVisibility({
 	observer =
 		typeof ResizeObserver === "function" ? new ResizeObserver(check) : undefined;
 	observer?.observe(element);
+	// The commit that removes `hidden` from the host or an ancestor is itself
+	// a visibility signal, and it can land after the frame sampled above
+	// without changing the host's size enough for the layout observer to
+	// report. A mutation callback runs after that commit, so sampling there
+	// reads the laid-out host directly instead of waiting for another frame
+	// that nothing may schedule.
+	if (typeof MutationObserver === "function") {
+		mutations = new MutationObserver(sample);
+		mutations.observe(element, { attributes: true, attributeFilter: ["hidden", "class", "style"] });
+		if (element.ownerDocument?.documentElement)
+			mutations.observe(element.ownerDocument.documentElement, {
+				attributes: true,
+				attributeFilter: ["hidden", "class", "style"],
+				subtree: true,
+			});
+	}
 	document.addEventListener("visibilitychange", check);
 	// A slow host is reported but keeps its watch: a late box still earns its
 	// receipt, and dropping the watch here would recreate the lost-sample bug.
