@@ -376,6 +376,7 @@ describe('ProjectView API empty response handling', () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
   });
@@ -913,6 +914,9 @@ describe('ProjectView API empty response handling', () => {
   // recorded as `no_result`, but the run succeeded, so its feedback is the
   // completion sound, played once delivery verification has settled.
   it('waits for delivery verification, then plays the completion sound for a missing result', async () => {
+    // Completion sound only plays when the user is not watching; jsdom 31
+    // defaults to a focused document, so state that precondition explicitly.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     mockedStreamViaDaemon.mockImplementation(async (options: DaemonStreamOptions) => {
       const { handlers } = options;
       handlers.onAgentEvent({
@@ -942,6 +946,9 @@ describe('ProjectView API empty response handling', () => {
   });
 
   it('keeps API artifact completions on the succeeded path even when done text is empty', async () => {
+    // Completion sound only plays when the user is not watching; jsdom 31
+    // defaults to a focused document, so state that precondition explicitly.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     const artifact =
       '<artifact identifier="landing-page" type="text/html" title="Landing Page">' +
       '<!doctype html><html><head><title>Landing</title></head><body><main><h1>Landing page</h1><p>Generated design artifact with enough structure to persist.</p></main></body></html>' +
@@ -1092,6 +1099,9 @@ describe('ProjectView API empty response handling', () => {
   // but it does not turn the run into a failure, so the feedback is the
   // completion sound.
   it('records an explicitly identified overwrite as delivery_failed when persistence does not deliver it', async () => {
+    // Completion sound only plays when the user is not watching; jsdom 31
+    // defaults to a focused document, so state that precondition explicitly.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     const artifact =
       '<artifact identifier="index" type="text/html" title="Updated Home">' +
       '<!doctype html><html><head><title>Landing</title></head><body><main><h1>Landing page</h1><p>Generated design artifact with enough structure to persist.</p></main></body></html>' +

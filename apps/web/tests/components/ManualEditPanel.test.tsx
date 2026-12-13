@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import type { CSSProperties } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Simulate } from 'react-dom/test-utils';
 import { JSDOM } from 'jsdom';
 import { ManualEditPanel, emptyManualEditDraft, manualEditPatchSummary, normalizeManualEditStyles, type ManualEditDraft } from '../../src/components/ManualEditPanel';
 import type { ProjectDesignTokenSuggestion, ProjectDesignTokenSuggestionProp } from '../../src/providers/registry';
@@ -62,6 +61,25 @@ describe('ManualEditPanel', () => {
     Reflect.deleteProperty(globalThis, 'HTMLElement');
     Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
   });
+
+  // React 19 removed Simulate from react-dom/test-utils. Drive controlled
+  // inputs the way a browser does: set the value through the native prototype
+  // setter (bypassing React's value tracker, which would otherwise swallow
+  // the change) and dispatch a bubbling input event. Focus uses focusin,
+  // which is what React's onFocus listens for.
+  function changeValue(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
+    const prototype = element instanceof dom.window.HTMLTextAreaElement
+      ? dom.window.HTMLTextAreaElement.prototype
+      : dom.window.HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
+    if (!setter) throw new Error('Native value setter not found');
+    setter.call(element, value);
+    element.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  }
+
+  function focusElement(element: HTMLElement) {
+    element.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }));
+  }
 
   it('renders the style inspector without the advanced editor entry', () => {
     renderPanel();
@@ -198,8 +216,7 @@ describe('ManualEditPanel', () => {
     if (!textArea) throw new Error('Content textarea not found');
 
     act(() => {
-      textArea.value = 'Panel edited copy';
-      Simulate.change(textArea);
+      changeValue(textArea, 'Panel edited copy');
     });
 
     expect(onDraftChange).toHaveBeenCalledWith(expect.objectContaining({ text: 'Panel edited copy' }));
@@ -378,8 +395,7 @@ describe('ManualEditPanel', () => {
     const lineInput = rowInput('Line height');
 
     act(() => {
-      lineInput.value = '49px';
-      Simulate.change(lineInput);
+      changeValue(lineInput, '49px');
     });
 
     expect(onError).toHaveBeenCalledWith('');
@@ -573,8 +589,7 @@ describe('ManualEditPanel', () => {
 
     const topInput = quadCellInput('Padding', 'Top');
     act(() => {
-      topInput.value = '24';
-      Simulate.change(topInput);
+      changeValue(topInput, '24');
     });
     expect(onStyleChange).toHaveBeenCalledWith('hero-title', { paddingTop: '24px' }, 'Style: Hero Title');
 
@@ -605,8 +620,7 @@ describe('ManualEditPanel', () => {
 
     const bottomInput = quadCellInput('Margin', 'Bottom');
     act(() => {
-      bottomInput.value = '4';
-      Simulate.change(bottomInput);
+      changeValue(bottomInput, '4');
     });
     expect(onStyleChange).toHaveBeenCalledWith('hero-title', { marginBottom: '4px' }, 'Style: Hero Title');
 
@@ -626,8 +640,7 @@ describe('ManualEditPanel', () => {
 
     const borderWidth = rowInput('Border width');
     act(() => {
-      borderWidth.value = '3';
-      Simulate.change(borderWidth);
+      changeValue(borderWidth, '3');
     });
 
     expect(onStyleChange).toHaveBeenCalledWith(
@@ -645,7 +658,7 @@ describe('ManualEditPanel', () => {
     });
 
     act(() => {
-      Simulate.focus(rowInput('Text color'));
+      focusElement(rowInput('Text color'));
     });
 
     expect(onInspectValueSelect).toHaveBeenCalledWith('color', '#111111');
@@ -672,7 +685,7 @@ describe('ManualEditPanel', () => {
     });
 
     act(() => {
-      Simulate.focus(rowInput('Font size'));
+      focusElement(rowInput('Font size'));
     });
 
     expect(onInspectValueSelect).toHaveBeenCalledWith('fontSize', '18px');
@@ -690,7 +703,7 @@ describe('ManualEditPanel', () => {
     });
 
     act(() => {
-      Simulate.focus(rowInput('Text color'));
+      focusElement(rowInput('Text color'));
     });
 
     const chips = Array.from(host.querySelectorAll('.cc-suggest-chip'));
@@ -714,7 +727,7 @@ describe('ManualEditPanel', () => {
     });
 
     act(() => {
-      Simulate.focus(rowInput('Border width'));
+      focusElement(rowInput('Border width'));
     });
     const chip = host.querySelector('.cc-suggest-chip') as HTMLButtonElement | null;
     if (!chip) throw new Error('Border width reference chip not found');
@@ -728,14 +741,14 @@ describe('ManualEditPanel', () => {
   it('distinguishes loading reference values from having none', () => {
     renderPanel({ tokenSuggestionsLoading: true });
     act(() => {
-      Simulate.focus(rowInput('Text color'));
+      focusElement(rowInput('Text color'));
     });
     expect(host.querySelector('.cc-suggest-empty')?.textContent).toBe('Loading…');
     expect(host.querySelector('.cc-suggest-chip')).toBeNull();
 
     renderPanel({ tokenSuggestions: [] });
     act(() => {
-      Simulate.focus(rowInput('Text color'));
+      focusElement(rowInput('Text color'));
     });
     expect(host.querySelector('.cc-suggest-empty')?.textContent).toBe('No matching reference values');
   });
@@ -745,7 +758,7 @@ describe('ManualEditPanel', () => {
       tokenSuggestions: [tokenSuggestion({ prop: 'color', token: '--brand-ink', value: '#101828' })],
     });
     act(() => {
-      Simulate.focus(rowInput('Text color'));
+      focusElement(rowInput('Text color'));
     });
     expect(host.querySelector('.cc-suggest')).not.toBeNull();
 
@@ -765,7 +778,7 @@ describe('ManualEditPanel', () => {
     });
 
     act(() => {
-      Simulate.focus(rowInput('Opacity'));
+      focusElement(rowInput('Opacity'));
     });
 
     expect(host.querySelector('.cc-suggest')).toBeNull();

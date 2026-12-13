@@ -3158,6 +3158,7 @@ describe('DesignSystemDetailView', () => {
     );
 
     await screen.findByText('Acme Design System');
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledWith(project.id, 'conv-design-system', null));
     fireEvent.click(screen.getByTestId('design-system-chat-send'));
 
     await waitFor(() =>
@@ -3776,6 +3777,7 @@ describe('DesignSystemDetailView', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('design-system-chat-send')).toBeTruthy());
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledWith(project.id, 'conv-design-system', null));
     fireEvent.click(screen.getByTestId('design-system-chat-send'));
 
     await waitFor(() => expect(mocks.streamViaDaemon).toHaveBeenCalledTimes(1));

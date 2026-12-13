@@ -85,3 +85,76 @@ if (typeof window !== 'undefined' && typeof HTMLCanvasElement !== 'undefined') {
   HTMLCanvasElement.prototype.getContext =
     (() => null) as unknown as HTMLCanvasElement['getContext'];
 }
+
+// Vitest 5.1.2's Blob compatibility layer reaches into jsdom Blob internals
+// that moved in jsdom 31, so URL.createObjectURL(jsdomBlob) throws
+// "Vitest cannot read the bytes of a jsdom Blob". jsdom also cannot load blob:
+// documents/resources in these suites, so a deterministic registry URL is a
+// faithful test double: identity, prefix, and revoke semantics are preserved,
+// while Blob/File/FormData globals stay jsdom's (aligning them with Node's
+// would change instanceof and form/fetch behavior across unrelated suites).
+// Trade-off: returned URLs are not fetchable; a suite that needs blob bytes
+// must stub createObjectURL itself, as several already do. The properties are
+// writable/configurable so those stubs and their restore logic keep working.
+if (typeof window !== 'undefined' && typeof URL !== 'undefined') {
+  const objectUrls = new Map<string, Blob>();
+  let nextObjectUrlId = 0;
+  const createObjectURL = (blob: Blob): string => {
+    const url = `blob:vitest-jsdom/${++nextObjectUrlId}`;
+    objectUrls.set(url, blob);
+    return url;
+  };
+  const revokeObjectURL = (url: string): void => {
+    objectUrls.delete(url);
+  };
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: createObjectURL,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    writable: true,
+    value: revokeObjectURL,
+  });
+}
+
+// jsdom 31 under Vitest 5 does not reliably deliver requestAnimationFrame
+// callbacks in these suites (read-acknowledgement and draw-capture paths wait
+// on rAF forever). A timer-backed frame preserves the async, cancellable,
+// timestamped contract at the usual ~16ms cadence; because it calls the
+// current global setTimeout at invocation time, fake timers still control it.
+// Trade-off: no paint alignment, which jsdom never provided anyway. Suites
+// that stub rAF keep working and restore to this shim.
+if (typeof window !== 'undefined') {
+  let nextFrameId = 0;
+  const frameTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  const requestAnimationFrameShim = (callback: FrameRequestCallback): number => {
+    const id = ++nextFrameId;
+    const timer = setTimeout(() => {
+      frameTimers.delete(id);
+      callback(performance.now());
+    }, 16);
+    frameTimers.set(id, timer);
+    return id;
+  };
+  const cancelAnimationFrameShim = (id: number): void => {
+    const timer = frameTimers.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      frameTimers.delete(id);
+    }
+  };
+  Object.defineProperty(window, 'requestAnimationFrame', {
+    configurable: true,
+    writable: true,
+    value: requestAnimationFrameShim,
+  });
+  Object.defineProperty(window, 'cancelAnimationFrame', {
+    configurable: true,
+    writable: true,
+    value: cancelAnimationFrameShim,
+  });
+  globalThis.requestAnimationFrame = requestAnimationFrameShim;
+  globalThis.cancelAnimationFrame = cancelAnimationFrameShim;
+}

@@ -35,6 +35,7 @@ const chatPaneHarness = vi.hoisted(() => ({
     meta?: unknown,
   ) => unknown),
   onStop: null as null | (() => void),
+  sendDisabled: true,
   messages: [] as ChatMessage[],
 }));
 
@@ -141,14 +142,17 @@ vi.mock('../../src/components/ChatPane', () => ({
     messages,
     onSend,
     onStop,
+    sendDisabled,
   }: {
     messages: ChatMessage[];
     onSend: typeof chatPaneHarness.onSend;
     onStop: typeof chatPaneHarness.onStop;
+    sendDisabled?: boolean;
   }) => {
     chatPaneHarness.messages = messages;
     chatPaneHarness.onSend = onSend;
     chatPaneHarness.onStop = onStop;
+    chatPaneHarness.sendDisabled = Boolean(sendDisabled);
     return null;
   },
 }));
@@ -289,6 +293,7 @@ describe('ProjectView auto-open of a finished turn (OPEND-2588)', () => {
     chatPaneHarness.onSend = null;
     chatPaneHarness.onStop = null;
     chatPaneHarness.messages = [];
+    chatPaneHarness.sendDisabled = true;
     workspaceHarness.tabsState = { tabs: [], active: null };
     workspaceHarness.onTabsStateChange = null;
     workspaceHarness.onRefreshFiles = null;
@@ -383,6 +388,7 @@ describe('ProjectView auto-open of a finished turn (OPEND-2588)', () => {
       });
       renderProjectView();
       await waitFor(() => expect(workspaceHarness.tabsState.active).toBe(notes.name));
+      await waitFor(() => expect(chatPaneHarness.sendDisabled).toBe(false));
       void chatPaneHarness.onSend!('Create the reference image and then focus the final page.', [], []);
       await waitFor(() => expect(handlers).toBeTruthy());
 
@@ -438,6 +444,7 @@ describe('ProjectView auto-open of a finished turn (OPEND-2588)', () => {
       });
       renderProjectView();
       await waitFor(() => expect(workspaceHarness.tabsState.active).toBe(notes.name));
+      await waitFor(() => expect(chatPaneHarness.sendDisabled).toBe(false));
       void chatPaneHarness.onSend!('Build a Pokemon app', [], []);
       await waitFor(() => expect(handlers).toBeTruthy());
       let releaseImageRead!: (files: unknown[]) => void;
@@ -487,6 +494,7 @@ describe('ProjectView auto-open of a finished turn (OPEND-2588)', () => {
       });
       renderProjectView({ resolvedDir: '/tmp/projects/project-1' });
       await waitFor(() => expect(workspaceHarness.tabsState.active).toBe(notes.name));
+      await waitFor(() => expect(chatPaneHarness.sendDisabled).toBe(false));
       void chatPaneHarness.onSend!('Create the preview image and then the final lesson page.', [], []);
       await waitFor(() => expect(handlers).toBeTruthy());
       // The native files DTO stamps the actual write during this run. A stale

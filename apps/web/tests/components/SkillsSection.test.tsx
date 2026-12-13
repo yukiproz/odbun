@@ -506,7 +506,9 @@ describe('SkillsSection', () => {
     const onSkillsRefresh = vi.fn();
     renderSkillsSection([], { onSkillsRefresh });
 
-    fireEvent.click(await screen.findByTestId('skills-new'));
+    const newSkillButton = await screen.findByTestId('skills-new');
+    await waitFor(() => expect(newSkillButton).not.toBeDisabled());
+    fireEvent.click(newSkillButton);
     const form = await screen.findByTestId('skills-create-form');
     fireEvent.change(within(form).getByPlaceholderText('my-skill'), {
       target: { value: 'New skill' },
@@ -534,7 +536,9 @@ describe('SkillsSection', () => {
       },
     });
 
-    fireEvent.click(await screen.findByTestId('skills-new'));
+    const newSkillButton = await screen.findByTestId('skills-new');
+    await waitFor(() => expect(newSkillButton).not.toBeDisabled());
+    fireEvent.click(newSkillButton);
     const form = await screen.findByTestId('skills-create-form');
     fireEvent.change(within(form).getByPlaceholderText('my-skill'), {
       target: { value: 'New skill' },

@@ -1833,7 +1833,9 @@ describe('EntryShell onboarding OpenDesign AMR runtime', () => {
     expect(screen.getByRole('button', { name: /Cancel sign-in/i })).toBeTruthy();
     expect(screen.queryByTestId('onboarding-login-status')).toBeNull();
 
-    await vi.advanceTimersByTimeAsync(5100);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     const reopen = screen.getByRole('button', { name: 'Reopen' });
     expect(signIn.parentElement?.contains(reopen)).toBe(true);
     expect(screen.queryByTestId('onboarding-login-status')).toBeNull();

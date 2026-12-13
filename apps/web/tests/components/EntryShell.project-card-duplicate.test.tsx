@@ -133,8 +133,8 @@ function renderAt(path: string, overrides: Partial<React.ComponentProps<typeof E
 
 async function openCardMenu(): Promise<HTMLElement> {
   const strip = await screen.findByTestId('recent-projects-strip');
-  fireEvent.click(within(strip).getByRole('button', { name: 'More actions' }));
-  return within(strip).getByRole('menu');
+  fireEvent.click(await within(strip).findByRole('button', { name: 'More actions' }));
+  return within(strip).findByRole('menu');
 }
 
 beforeEach(() => {
