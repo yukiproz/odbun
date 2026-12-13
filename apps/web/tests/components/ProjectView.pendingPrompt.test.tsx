@@ -1309,6 +1309,15 @@ describe('ProjectView pending prompt seeding', () => {
     expect(mockedContinueBrandExtraction).toHaveBeenCalledWith('brand-retry');
     await waitFor(() => expect(onDesignSystemsRefresh).toHaveBeenCalled());
     await waitFor(() => expect(onProjectsRefresh).toHaveBeenCalled());
+    // The refresh callbacks fire when a post-extraction refresh starts,
+    // not when it settles; the settled openRequest state is only
+    // guaranteed once the whole continue flow finishes (its finally
+    // clears the busy flag). Under the Bun harness that settle can lag
+    // the callbacks by more than one waitFor budget, so await the busy
+    // flag first. The openRequest assertion itself is unchanged.
+    await waitFor(() => {
+      expect(chatPaneSpy.mock.calls.at(-1)?.[0].continueBrandExtractionBusy).toBe(false);
+    });
     await waitFor(() => {
       expect(
         fileWorkspaceSpy.mock.calls.some(([props]) =>

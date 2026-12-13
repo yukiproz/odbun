@@ -96,11 +96,15 @@ describe('FileViewer export failure copy (OPEND-2849 S26a)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: zhCN['fileViewer.versions.entry'] }));
     const versionDialog = await screen.findByRole('dialog', { name: zhCN['fileViewer.versions.title'] });
-    fireEvent.click(within(versionDialog).getByRole('option', { name: /Prior prompt/ }));
+    // The dialog mounts in its loading-skeleton state; the version list
+    // commits only after the versions fetch resolves, which under the Bun
+    // harness lands after the dialog itself appears. Await the option (and,
+    // below, the export menu item) instead of sampling synchronously.
+    fireEvent.click(await within(versionDialog).findByRole('option', { name: /Prior prompt/ }));
     const downloadName = `${zhCN['fileViewer.download']} ${zhCN['fileViewer.versions.versionLabel'].replace('{version}', '1')}`;
     const downloadButton = await within(versionDialog).findByRole('button', { name: downloadName });
     fireEvent.click(downloadButton);
-    fireEvent.click(within(versionDialog).getByRole('menuitem', { name: zhCN['fileViewer.exportZip'] }));
+    fireEvent.click(await within(versionDialog).findByRole('menuitem', { name: zhCN['fileViewer.exportZip'] }));
 
     await waitFor(() => {
       expect(
