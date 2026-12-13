@@ -136,6 +136,11 @@ describe("Test decisions at the existing host touchpoints", () => {
 					this.trigger = () =>
 						this.callback([], this as unknown as ResizeObserver);
 					resizeObserverCallbacks.push(this.trigger);
+					// A real ResizeObserver always delivers an initial
+					// observation for each observed target; without it the
+					// visibility watch loses the re-check that follows the
+					// commit removing `hidden`.
+					queueMicrotask(() => this.trigger?.());
 				}
 				disconnect() {
 					const index = this.trigger
@@ -438,7 +443,12 @@ describe("Test decisions at the existing host touchpoints", () => {
 	});
 
 	it("discovers new Test deployments without reload, preserves unchanged mounts and follows replacement/removal after end", async () => {
-		vi.useFakeTimers();
+		// Narrow set: Vitest 5's default also fakes scheduler-adjacent
+		// timers (setImmediate/Intl/Temporal/hrtime), which starves React
+		// passive effects and leaks into the real-timer cases after this one.
+		vi.useFakeTimers({
+			toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"],
+		});
 		vi.setSystemTime(new Date(context.updatedAt));
 		let catalog: string[] = [];
 		let ended = false;
@@ -1114,7 +1124,9 @@ describe("Test acceptance delivery", () => {
 		recordVisibleTestTouchpoint(value, value.decisions.get(placement)!, placement);
 	}
 	beforeEach(() => {
-		vi.useFakeTimers();
+		vi.useFakeTimers({
+			toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+		});
 	});
 	afterEach(() => {
 		clearTestRuntimeSession();
