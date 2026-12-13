@@ -3,7 +3,7 @@
 ## 1. What "drop Node" actually means here
 
 No Node binary is executed at install, build, runtime, or smoke time.
-Bun 1.4.4 is the only runtime. Bun's own `node:*` compatibility layer may
+Bun 1.4.5 is the only runtime. Bun's own `node:*` compatibility layer may
 still be *loaded* by upstream code paths we have not yet replaced — that
 is a transitional fact, tracked per-module below, not a design goal. The
 goal state: every hot/blocking Node dependency is replaced by a Bun

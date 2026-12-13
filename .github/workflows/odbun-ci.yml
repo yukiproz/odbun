@@ -37,10 +37,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Bun 1.4.4
+      - name: Setup Bun 1.4.5
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       - name: Guard — no Node in the port layer
         run: |
@@ -83,10 +83,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Bun 1.4.4
+      - name: Setup Bun 1.4.5
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       - name: Create pm-shim (pnpm dialect -> bun, for scripts/postinstall.mjs)
         run: |
@@ -207,10 +207,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Bun 1.4.4
+      - name: Setup Bun 1.4.5
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
       - name: Create pm-shim (pnpm dialect -> bun, for scripts/postinstall.mjs)
         run: |
@@ -379,10 +379,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Bun 1.4.4
+      - name: Setup Bun 1.4.5
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
 
       - name: Assert preinstalled Node (never installed by this workflow)
@@ -522,10 +522,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Bun 1.4.4
+      - name: Setup Bun 1.4.5
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
 
 
       - name: Create pm-shim (pnpm dialect -> bun, for scripts/postinstall.mjs)
