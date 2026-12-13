@@ -9110,7 +9110,18 @@ export function ProjectView({
         // remains `false`. The comment itself is never deleted by a send.
         return true;
       }
-      if (currentConversationBusy) {
+      // The streaming marker is claimed synchronously when a send paints
+      // its turn, while `currentConversationBusy` only reflects it after
+      // the next render commits. A second send dispatched in that window
+      // (a queued drain resuming after its registration await, or a manual
+      // click through the pre-paint closure) still sees the idle closure
+      // and would paint over the first turn and start an overlapping run.
+      // Treat the live marker for this conversation as busy so exactly
+      // one send wins the idle window and the other queues / stays queued.
+      if (
+        currentConversationBusy
+        || streamingConversationIdRef.current === activeConversationId
+      ) {
         // A queue drain that loses the race to a manual send is already in
         // the queue; re-queueing it would duplicate the item. It stays put
         // and the drain effect retries it when the conversation frees up.
@@ -11790,9 +11801,14 @@ export function ProjectView({
       }
       // A manual send won the idle window while registration was in flight:
       // stay queued (comments still held) for the drain effect to retry.
+      // The busy ref only updates on render commit, so also check the
+      // streaming marker the winning send claimed synchronously at paint.
       if (
         item.conversationId === activeConversationIdRef.current
-        && currentConversationBusyRef.current
+        && (
+          currentConversationBusyRef.current
+          || streamingConversationIdRef.current === item.conversationId
+        )
       ) return false;
       started = await handleSendRef.current(
         item.prompt,
