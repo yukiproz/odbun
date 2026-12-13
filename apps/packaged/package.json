@@ -35,11 +35,11 @@
     "@open-design/web": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "24.12.2",
+    "@types/node": "26.6.12",
     "@typescript/native": "npm:typescript@7.0.2",
-    "electron": "41.3.0",
-    "esbuild": "0.28.0",
-    "vitest": "4.1.6"
+    "electron": "45.7.0",
+    "esbuild": "0.28.2",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": "~24"

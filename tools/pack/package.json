@@ -13,8 +13,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit"
   },
   "dependencies": {
-    "@electron/notarize": "3.1.1",
-    "@electron/rebuild": "4.0.4",
+    "@electron/notarize": "3.1.2",
+    "@electron/rebuild": "4.2.1",
     "@open-design/contracts": "workspace:*",
     "@open-design/launcher": "workspace:*",
     "@open-design/launcher-proto": "workspace:*",
@@ -22,19 +22,19 @@
     "@open-design/release": "workspace:*",
     "@open-design/sidecar": "workspace:*",
     "@open-design/sidecar-proto": "workspace:*",
-    "cac": "6.7.14",
-    "electron-builder": "26.8.1",
-    "resedit": "1.7.2"
+    "cac": "7.1.1",
+    "electron-builder": "26.18.0",
+    "resedit": "3.1.1"
   },
   "optionalDependencies": {
-    "@powerformer/vela-cli": "0.1.13"
+    "@powerformer/vela-cli": "0.1.15"
   },
   "devDependencies": {
-    "@types/node": "24.12.2",
+    "@types/node": "26.6.12",
     "@typescript/native": "npm:typescript@7.0.2",
-    "esbuild": "0.28.0",
-    "tsx": "4.22.3",
-    "vitest": "4.1.6"
+    "esbuild": "0.28.2",
+    "tsx": "4.23.16",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": "~24"

@@ -16,16 +16,16 @@
     "@open-design/platform": "workspace:*",
     "@open-design/sidecar": "workspace:*",
     "@open-design/sidecar-proto": "workspace:*",
-    "cac": "6.7.14"
+    "cac": "7.1.1"
   },
   "devDependencies": {
-    "@types/node": "24.12.2",
+    "@types/node": "26.6.12",
     "@typescript/native": "npm:typescript@7.0.2",
-    "esbuild": "0.28.0",
-    "tsx": "4.22.3"
+    "esbuild": "0.28.2",
+    "tsx": "4.23.16"
   },
   "optionalDependencies": {
-    "@powerformer/vela-cli": "0.1.13"
+    "@powerformer/vela-cli": "0.1.15"
   },
   "engines": {
     "node": "~24"
