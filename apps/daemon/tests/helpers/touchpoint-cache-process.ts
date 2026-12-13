@@ -39,7 +39,7 @@ const original = { writeFileSync: fs.writeFileSync, writeSync: fs.writeSync, ren
   readFileSync: fs.readFileSync, readdirSync: fs.readdirSync };
 const refusal = () => { throw Object.assign(new Error('injected child-only storage failure'), { code: 'EACCES' }); };
 function inject(fault?: string) {
-  if (fault === 'assembly-read') fs.readFileSync = ((file, ...args) => {
+  if (fault === 'assembly-read') fs.readFileSync = ((file: unknown, ...args: unknown[]) => {
     if (String(file).includes('/assemblies/')) return refusal();
     return Reflect.apply(original.readFileSync, fs, [file, ...args]);
   }) as typeof fs.readFileSync;
