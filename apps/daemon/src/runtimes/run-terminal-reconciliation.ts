@@ -385,7 +385,10 @@ export async function reconcileDurableRunTerminals(
   };
   let entries: fs.Dirent[] = [];
   try {
-    entries = fs.readdirSync(options.runsLogDir, { withFileTypes: true });
+    // Sort by directory name: readdir order is filesystem-defined, and
+    // reconciliation (incl. sibling-fact seeding) must be deterministic.
+    entries = fs.readdirSync(options.runsLogDir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name));
   } catch {
     entries = [];
   }

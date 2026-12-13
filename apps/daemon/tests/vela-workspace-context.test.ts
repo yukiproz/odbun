@@ -318,12 +318,12 @@ describe('createCachedWorkspaceDirectoryFetcher', () => {
     }));
     saveCredentials('old');
     await expect(fetchVelaWorkspaceDirectory({
-      fetch: async (_url, init) => {
+      fetch: (async (_url: string | Request | URL, init?: RequestInit) => {
         expect(new Headers(init?.headers).get('authorization')).toBe('Bearer control-old');
         // Login completes while the old authority request is in flight.
         saveCredentials('new');
         return jsonResponse(status, { error: 'unauthenticated' });
-      },
+      }) as typeof fetch,
     })).resolves.toMatchObject({ ok: false, reason: 'unauthorized', status });
     expect(readVelaLoginStatus()).toMatchObject({ loggedIn: true, sessionState: 'authenticated' });
     expect(readVelaControlApiContext()?.controlKey).toBe('control-new');
