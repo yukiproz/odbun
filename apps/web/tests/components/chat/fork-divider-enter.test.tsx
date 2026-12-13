@@ -215,7 +215,9 @@ describe('分叉分界 · 入场', () => {
     expect(
       css('sep-new').animation,
       '稿子 `.fork-sep.is-new { animation: fork-in var(--duration-normal) var(--ease-out) both }` 整段没搬',
-    ).toBe(`fork-in ${DESIGN_DURATION} ${DESIGN_EASING} both`);
+    // jsdom 31 resolves the duration token and serializes the shorthand
+    // in longhand order (duration, timing, fill, name), 200ms as 0.2s.
+    ).toBe(`0.2s ${DESIGN_EASING} both fork-in`);
   });
 
   it('线里的文案跟着线一起落 —— 它没有自己的动画,也没有自己的延迟', () => {

@@ -57,6 +57,7 @@ import {
   parseRules,
   specificity,
   stripComments,
+  unwrapGlobal,
   type Rule,
 } from '../../helpers/chat-mirror-cascade';
 import { I18nProvider } from '../../../src/i18n';
@@ -180,7 +181,10 @@ function state(el: Element, prop: string, states: readonly string[] = []): strin
   let winner: { spec: number; order: number; value: string } | null = null;
   for (const rule of ALL_RULES) {
     const branch = splitTopLevel(rule.selector).find((s) => {
-      let probe = s;
+      // CSS Modules :global() is compile-time syntax; jsdom 31 rejects
+      // it in matches() where 29 tolerated it. Unwrap like the shared
+      // ruler does (specificity below also weighs the unwrapped form).
+      let probe = unwrapGlobal(s);
       for (const st of states) probe = probe.split(st).join('');
       probe = probe.trim();
       if (!probe) return false;
@@ -194,7 +198,7 @@ function state(el: Element, prop: string, states: readonly string[] = []): strin
       }
     });
     if (!branch) continue;
-    const spec = specificity(branch);
+    const spec = specificity(unwrapGlobal(branch));
     for (const decl of rule.body.split(';')) {
       const m = /^\s*([\w-]+)\s*:\s*([\s\S]+)$/.exec(decl);
       if (!m) continue;

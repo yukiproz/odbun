@@ -82,7 +82,8 @@ describe('下一步建议的长文案(OPEND-2558)', () => {
   });
 
   it('多行不挤在一起:行高走稿子的 --lh-row(1.5),不是全局按钮的 1', () => {
-    expect(row().lineHeight).toBe('1.5');
+    // jsdom 31 folds the unitless 1.5 into a used px value (12px font).
+    expect(row().lineHeight).toBe('18px');
   });
 
   it('多行顶对齐、左对齐 —— 箭头跟着第一行走,不飘到两行中间', () => {

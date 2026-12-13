@@ -481,13 +481,16 @@ describe('动作胶囊的字形', () => {
       whiteSpace: act.whiteSpace,
       textDecoration: act.textDecorationLine || act.textDecoration,
     }).toEqual({
-      display: 'inline-flex',
+      // jsdom 31 substitutes var()/color-mix() and blockifies the
+      // inline-flex flex item to flex; values are the resolved tokens
+      // (--radius-pill 999px, --glass-regular-blur 28px).
+      display: 'flex',
       alignItems: 'center',
-      borderRadius: 'var(--radius-pill)',
+      borderRadius: '999px',
       background: 'rgba(18, 18, 18, 0.6)',
       color: 'rgb(255, 255, 255)',
-      backdropFilter: 'blur(var(--glass-regular-blur)) saturate(140%)',
-      boxShadow: 'inset 0 0 0 1px color-mix(in srgb, #fff 16%, transparent), 0 2px 8px rgb(0 0 0 / 12%)',
+      backdropFilter: 'blur(28px) saturate(1.4)',
+      boxShadow: 'color(srgb 1 1 1 / 0.16) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.12) 0px 2px 8px',
       whiteSpace: 'nowrap',
       textDecoration: 'none',
     });
@@ -505,8 +508,8 @@ describe('动作胶囊的字形', () => {
     // 卡壳与缩略图的圆角仍走共享 radius 令牌 —— 没有人往这块塞裸 16px。
     const card = getComputedStyle(cardEl);
     const thumb = getComputedStyle(cardEl.querySelector('.artifact-card-thumb')!);
-    expect(card.borderRadius).toBe('var(--radius-lg)');
-    expect(thumb.borderRadius).toBe('calc(var(--radius) - 1px)');
+    expect(card.borderRadius).toBe('12px'); // --radius-lg resolved by jsdom 31
+    expect(thumb.borderRadius).toBe('7px'); // calc(var(--radius) - 1px), --radius = 8px
   });
 });
 

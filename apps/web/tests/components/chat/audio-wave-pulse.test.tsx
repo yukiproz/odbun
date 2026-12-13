@@ -51,6 +51,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AudioArtifact } from '../../../src/components/chat/AudioArtifact';
 import audioStyles from '../../../src/components/chat/AudioArtifact.module.css';
+import chatRootStyles from '../../../src/components/chat/ChatRoot.module.css';
+import { hashed } from '../../helpers/chat-mirror-cascade';
 import { readExpandedIndexCssSegments } from '../../helpers/read-expanded-css';
 import { injectStyleSheets } from '../../helpers/style-sheet-fixture';
 
@@ -99,7 +101,10 @@ function mount(props: Partial<ComponentProps<typeof AudioArtifact>> = {}): HTMLE
     <AudioArtifact src="/api/projects/p1/raw/voice.mp3" name="voice.mp3" durationSec={48} {...props} />,
   );
   const app = document.createElement('div');
-  app.className = 'app';
+  // The component lives inside the chat seam in production; without it
+  // --chat-ease-out is undefined and jsdom 31 (which substitutes var())
+  // invalidates the whole animation shorthand to none.
+  app.className = `app ${(chatRootStyles as Record<string, string>).root}`;
   document.body.appendChild(app);
   app.appendChild(container);
   return container.querySelector<HTMLElement>('[data-testid="chat-audio-artifact"]')!;
@@ -136,7 +141,11 @@ function reducedMotionRules(): CSSStyleRule[] {
 }
 
 /** 全局层叠在前、这一支 Module 在后。模块顶层注入 = 收集阶段,不计入任何超时。 */
-const sheets = injectStyleSheets([...readExpandedIndexCssSegments(), scopedModuleCss()]);
+const seamCss = hashed(
+  readFileSync(resolve(SRC, 'components/chat/ChatRoot.module.css'), 'utf-8'),
+  chatRootStyles as unknown as Record<string, string>,
+);
+const sheets = injectStyleSheets([...readExpandedIndexCssSegments(), seamCss, scopedModuleCss()]);
 
 beforeEach(() => {
   sheets.assertIntact();
@@ -173,14 +182,23 @@ describe('波形在播的时候起伏', () => {
   it('播着的时候柱子挂上 wave-pulse,0.55s 无限循环', () => {
     const root = mount({ previewPlaying: true, previewCurrentSec: 12 });
     expect(root.hasAttribute('data-playing')).toBe(true);
+    // jsdom 31 resolves --chat-ease-out and serializes the shorthand in
+    // longhand order (duration, timing, iteration, name).
     expect(getComputedStyle(barsOf(root)[0]!).animation).toBe(
-      `${local('wave-pulse')} ${DESIGN_DURATION} var(--chat-ease-out) infinite`,
+      `${DESIGN_DURATION} cubic-bezier(0, 0, 0, 1) infinite ${local('wave-pulse')}`,
     );
+    expect(MODULE_CSS).toContain('animation: wave-pulse 0.55s var(--chat-ease-out) infinite');
   });
 
   it('逐根错开 18ms —— 全条一起动的是「还在响」,不是音量', () => {
     const root = mount({ previewPlaying: true, previewCurrentSec: 12 });
-    expect(getComputedStyle(barsOf(root)[0]!).animationDelay).toBe(DESIGN_STAGGER);
+    // jsdom 31 evaluates calc(var(--i) * 18ms): bar 0 is 0s, and the
+    // stagger is proven by the following bars' resolved delays.
+    const bars = barsOf(root);
+    expect(getComputedStyle(bars[0]!).animationDelay).toBe('0s');
+    expect(getComputedStyle(bars[1]!).animationDelay).toBe('0.018s');
+    expect(getComputedStyle(bars[2]!).animationDelay).toBe('0.036s');
+    expect(MODULE_CSS).toContain(`animation-delay: ${DESIGN_STAGGER}`);
   });
 
   it('关键帧就是稿子那三档 scaleY', () => {

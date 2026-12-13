@@ -29,6 +29,11 @@ function localize(cssText: string, styles: Record<string, string>): string {
   });
 }
 
+// jsdom 31 substitutes var() through the whole chain (--chat-* alias
+// global tokens), so the token layer must be injected ahead of the
+// seam or every --chat-* reads back as ''.
+const tokensCss = readFileSync(resolve(SRC, 'styles/tokens.css'), 'utf8');
+const baseCss = readFileSync(resolve(SRC, 'styles/base.css'), 'utf8');
 const seamCss = localize(
   readFileSync(resolve(SRC, 'components/chat/ChatRoot.module.css'), 'utf8'),
   chatRootStyles as unknown as Record<string, string>,
@@ -72,7 +77,7 @@ beforeEach(() => {
   window.localStorage.setItem('open-design:locale-source', 'manual');
   styleEl = document.createElement('style');
   // 顺序照产品里的层叠:先接缝,再 Button primitive,最后弹窗自己的 Module。
-  styleEl.textContent = `${seamCss}\n${buttonCss}\n${frameCss}\n${dialogCss}`;
+  styleEl.textContent = `${tokensCss}\n${baseCss}\n${seamCss}\n${buttonCss}\n${frameCss}\n${dialogCss}`;
   document.head.appendChild(styleEl);
 });
 
@@ -105,7 +110,7 @@ describe('先证明这把尺子能照出缺陷', () => {
     probe.remove();
   });
 
-  it('字面声明读得出来,走 var() 的读不出来 —— 断言只能钉在前者身上', () => {
+  it('字面声明和走 var() 的声明都读得出来(jsdom 31 做代入)', () => {
     const probe = document.createElement('style');
     probe.textContent = `
       .ownerdlg-literal { margin: -36px -24px 24px; text-align: center; backdrop-filter: blur(4px); }
@@ -125,9 +130,10 @@ describe('先证明这把尺子能照出缺陷', () => {
     expect(getComputedStyle(literal).marginTop).toBe('-36px');
     expect(getComputedStyle(literal).textAlign).toBe('center');
     expect(getComputedStyle(literal).backdropFilter).toBe('blur(4px)');
-    // 读不出来的那半边:变量本身在接缝里有值,`font-size` 却拿不到代入结果
-    expect(getComputedStyle(seam).getPropertyValue('--chat-t-mini').trim()).not.toBe('');
-    expect(getComputedStyle(viaVar).fontSize).not.toBe('12px');
+    // jsdom 31 substitutes var(): the seam variable and the font-size
+    // that consumes it both read back resolved (--chat-t-mini -> 12px).
+    expect(getComputedStyle(seam).getPropertyValue('--chat-t-mini').trim()).toBe('12px');
+    expect(getComputedStyle(viaVar).fontSize).toBe('12px');
 
     seam.remove();
     probe.remove();
