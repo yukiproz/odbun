@@ -1,7 +1,9 @@
 # PORTING — work checklist for odbun
 
 How porting works in this repo: **direct edits with ordinary commits**
-on top of the v0.27.0 base import. There is no patch-application stage
+on top of the v0.27.4 base (imported as v0.27.0; upstream delta
+v0.27.0 → v0.27.4 applied 2026-12-13 on `update/opendesign-v0.27.4`
+by Hadi's update-everything-to-latest order). There is no patch-application stage
 and no external build pipeline — the repo is the port. Each item below
 lands as its own commit (or small series) with its acceptance check
 run and recorded. Registry with statuses: `port/port-items.json`.
@@ -79,7 +81,7 @@ escalating responses, cheapest first:
    migrations may ride along.
 
 odbun carries its **own version line**; the base version is recorded
-alongside it (e.g. "odbun 0.1.0 · base open-design v0.27.0"), never
+alongside it (e.g. "odbun 0.1.0 · base open-design v0.27.4"), never
 implied to track upstream numbering.
 
 **CI gate (2026-11-06).** CI gates on Bun only: the Bun suite is
