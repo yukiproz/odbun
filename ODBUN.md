@@ -15,7 +15,7 @@ tracked in `PORTING.md` — nothing here claims more than is proven.
 | Decision | Value |
 |---|---|
 | Base | Upstream release **open-design-v0.27.4** (commit `ed27ee5`); imported as v0.27.0 (`77b8eb8`), delta applied 2026-12-13 |
-| Runtime | **Bun 1.4.4 only — Node is dropped entirely** (install, build, runtime, tests, CI) |
+| Runtime | **Bun 1.4.5 only — Node is dropped entirely** (install, build, runtime, tests, CI) |
 | Database | `bun:sqlite` via the port adapter (better-sqlite3 is removed, not shimmed at runtime) |
 | Processes / PTY / HTTP / fetch | `Bun.spawn` / `Bun.Terminal` / `Bun.serve` / native fetch (see `port/BUN-TECH.md` for the full technology ledger) |
 | Scope | **Web only** (daemon + `apps/web`) — desktop/packaged are out of scope by decision, not by omission |
@@ -44,7 +44,7 @@ tracked in `PORTING.md` — nothing here claims more than is proven.
 
 ## CI (GitHub Actions)
 
-`odbun-ci.yml` runs on push/PR with Bun 1.4.4
+`odbun-ci.yml` runs on push/PR with Bun 1.4.5
 (`oven-sh/setup-bun`): it executes the port adapter test suite and all
 four spikes. As porting stages land, the workflow grows the daemon
 build + Bun smoke gates defined in `port/DESIGN.md` §4–§5. A red

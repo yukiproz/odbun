@@ -83,7 +83,7 @@ Bun docs mention `bun lint`, but that command **does not exist in
   decision of 2026-11-05.
 - Bun's bundled undici lacks `Socks5ProxyAgent` — irrelevant here:
   undici is deleted (R4), native fetch is the client.
-- Every Bun release > 1.4.4: re-check #4290 and this ledger's traps
+- Every Bun release > 1.4.5: re-check #4290 and this ledger's traps
   before raising the 1.4.x gate.
 
 ## References (official, as verified for the parent document)
