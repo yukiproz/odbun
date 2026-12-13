@@ -1835,6 +1835,10 @@ describe('ProjectView conversation run isolation', () => {
     renderProjectView();
 
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'));
+    // Active id lands before the transcript: clicking while messages are
+    // still loading can hit the loaded-and-empty guard's stale window and
+    // create nothing. Wait for the loaded (streaming) conversation.
+    await waitFor(() => expect(screen.getByTestId('streaming-state').textContent).toBe('streaming'));
 
     fireEvent.click(screen.getByTestId('new-conversation'));
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-c'));
@@ -2017,6 +2021,9 @@ describe('ProjectView conversation run isolation', () => {
     renderProjectView();
 
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'));
+    // Same settle as above: the transcript must be loaded (non-empty)
+    // before the clicks, or the empty-conversation guard can swallow them.
+    await waitFor(() => expect(screen.getByTestId('streaming-state').textContent).toBe('streaming'));
 
     fireEvent.click(screen.getByTestId('new-conversation'));
     fireEvent.click(screen.getByTestId('new-conversation'));

@@ -815,8 +815,9 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				// not part of a burst that attempt deduplicated — whether it
 				// arrives while the probe is still in flight or in the
 				// post-answer guard hold that exists so a coincident poll tick
-				// collapses into it. It gets its own attempt when the guard
-				// releases. A wake landing on a wake-started attempt IS that
+				// collapses into it. It gets its own attempt as soon as the
+				// automatic attempt settles (or the guard hold ends). A wake
+				// landing on a wake-started attempt IS that
 				// return's burst (online + focus + pageshow) and collapses as
 				// before. The poll tick itself never queues — it checks
 				// `revalidating` and stands down — so the heartbeat/poll
@@ -824,9 +825,31 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				if (fromWake && revalidating && !revalidateFromWake) revalidateQueued = true;
 				return;
 			}
+			startRevalidation(fromWake);
+		};
+		const startRevalidation = (fromWake: boolean) => {
+			clearTimeout(revalidateGuardTimer);
 			revalidating = true;
 			revalidateFromWake = fromWake;
 			void refresh().finally(() => {
+				if (revalidateQueued) {
+					// A queued wake is a person returning, so it asks as soon as
+					// the automatic attempt settles instead of waiting out the
+					// guard hold below: that hold exists only to collapse a
+					// coincident poll tick into the completed probe, and the
+					// wake's own attempt now holds the guard, so the tick still
+					// stands down. Waiting for the hold timer would also strand
+					// the wake whenever it queued before this settle scheduled
+					// that timer — nothing else is due to release it promptly.
+					revalidateQueued = false;
+					if (stopped || ended || document.hidden) {
+						revalidating = false;
+						revalidateFromWake = false;
+						return;
+					}
+					startRevalidation(true);
+					return;
+				}
 				// Hold the guard through the next macrotask. The heartbeat bound
 				// is a multiple of the poll interval, so a poll tick is due in
 				// the same moment the heartbeat probes; when the probe's answer

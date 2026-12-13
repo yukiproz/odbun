@@ -9111,6 +9111,10 @@ export function ProjectView({
         return true;
       }
       if (currentConversationBusy) {
+        // A queue drain that loses the race to a manual send is already in
+        // the queue; re-queueing it would duplicate the item. It stays put
+        // and the drain effect retries it when the conversation frees up.
+        if (meta?.queueDrain) return false;
         queueChatSendForCurrentConversation({
           conversationId: activeConversationId,
           prompt,
@@ -9148,7 +9152,7 @@ export function ProjectView({
         amrGateApplies
         && amrGateInFlightConversationsRef.current.has(activeConversationId)
       ) {
-        if (retryTarget) return false;
+        if (retryTarget || meta?.queueDrain) return false;
         queueChatSendForCurrentConversation({
           conversationId: activeConversationId,
           prompt,
@@ -11761,6 +11765,14 @@ export function ProjectView({
     setSlideNavRequest({ name: target.filePath, slideIndex: target.slideIndex, nonce: Date.now() });
   }, []);
 
+  // Latest handleSend, for dispatch after an await: the registration below
+  // can outlive a manual send starting in the same idle window, and the
+  // captured closure would still see that window's not-busy state and paint
+  // the queued turn over the manual one. The current render's handleSend
+  // sees the settled busy state and leaves the item queued instead.
+  const handleSendRef = useRef(handleSend);
+  handleSendRef.current = handleSend;
+
   // Starts a queued send. One that ends without a run stays in the queue, but
   // no longer holds its comments.
   const startQueuedChatSend = useCallback(async (item: QueuedChatSend): Promise<boolean> => {
@@ -11776,7 +11788,13 @@ export function ProjectView({
           return false;
         }
       }
-      started = await handleSend(
+      // A manual send won the idle window while registration was in flight:
+      // stay queued (comments still held) for the drain effect to retry.
+      if (
+        item.conversationId === activeConversationIdRef.current
+        && currentConversationBusyRef.current
+      ) return false;
+      started = await handleSendRef.current(
         item.prompt,
         item.attachments,
         item.commentAttachments,
@@ -11787,7 +11805,7 @@ export function ProjectView({
     }
     if (!started) releaseCommentsOfSendWithoutRun(item);
     return started;
-  }, [handleSend, releaseCommentsOfSendWithoutRun]);
+  }, [releaseCommentsOfSendWithoutRun]);
   // An awaited preflight may outlive the active run. Dispatch through the
   // current render so handleSend sees its settled busy state, after the
   // explicit item's scope/account/model guards have been checked again.
