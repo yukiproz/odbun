@@ -389,6 +389,12 @@ export async function reconcileDurableRunTerminals(
   } catch {
     entries = [];
   }
+  // Scan order decides the order sibling facts are seeded and replayed
+  // in, so it must be defined rather than inherited from readdir: Node
+  // returns directory order while Bun returns it reversed (measured on
+  // 1.4.5), and either can vary by filesystem. Sort by name, matching
+  // run-artifact-fs.
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   let states = entries
     .filter((entry) => entry.isDirectory())
