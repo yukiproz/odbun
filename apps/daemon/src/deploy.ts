@@ -11,7 +11,19 @@ import { findRealTagOffset, HTML_TAG_PATTERNS } from '@open-design/contracts/run
 
 // blake3-wasm 3 requires an explicit async load before any hashing call;
 // the hash call sites below are synchronous, so load once at module init.
+// Its emscripten runtime also installs process-wide uncaughtException /
+// unhandledRejection handlers that rethrow; left in place they hijack the
+// host's error handling (under vitest they crashed a worker outright), so
+// remove exactly the listeners the load added.
+const uncaughtBefore = new Set(process.listeners('uncaughtException'));
+const rejectionBefore = new Set(process.listeners('unhandledRejection'));
 await loadBlake3();
+for (const listener of process.listeners('uncaughtException')) {
+  if (!uncaughtBefore.has(listener)) process.removeListener('uncaughtException', listener);
+}
+for (const listener of process.listeners('unhandledRejection')) {
+  if (!rejectionBefore.has(listener)) process.removeListener('unhandledRejection', listener);
+}
 
 export const VERCEL_PROVIDER_ID = 'vercel-self';
 export const CLOUDFLARE_PAGES_PROVIDER_ID = 'cloudflare-pages';
