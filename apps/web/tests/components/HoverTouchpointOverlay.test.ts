@@ -243,11 +243,7 @@ describe("HoverTouchpointOverlay interaction boundary", () => {
 				fireEvent.blur(from!, { relatedTarget: to });
 				await Promise.resolve();
 			});
-			// React 19 serializes a boolean aria-* prop on a custom element
-			// as aria-expanded="" instead of "true" (product-side fix is
-			// String(open) in HoverTouchpointOverlay); the open state itself
-			// is pinned by the layer visibility assertion below.
-			expect(entry.getAttribute("aria-expanded")).not.toBe("false");
+			expect(entry.getAttribute("aria-expanded")).toBe("true");
 			expect(layer!.parentElement).not.toHaveAttribute("hidden");
 		}
 		for (const relatedTarget of [document.body, null]) {
