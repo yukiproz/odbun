@@ -1,3 +1,13 @@
+// @vitest-environment jsdom
+//
+// The jsdom environment is load-bearing even though each case swaps in its
+// own JSDOM globals below: react-dom feature-detects input-event support
+// (`isInputEventSupported`) once at module import, gated on a DOM existing.
+// Under the node environment that detection permanently selects the legacy
+// attachEvent polyfill path, so real `input`/`focusin` events dispatched by
+// changeValue/focusElement never reach React's onChange/onFocus (and the
+// focusin dispatch throws inside the polyfill). With a DOM present at import
+// the modern path is selected and the swapped-in document works normally.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import type { CSSProperties } from 'react';

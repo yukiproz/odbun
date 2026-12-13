@@ -975,12 +975,18 @@ describe('ChatComposer context pickers', () => {
       expect(projectPatchBodies()).toHaveLength(1);
     });
     expect(projectPatchBodies()[0]?.metadata?.linkedDirs).toEqual([]);
-    expect(screen.queryByTestId('staged-contexts')?.textContent ?? '').not.toContain('reference-dir');
-    expect(onProjectMetadataChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        metadata: expect.objectContaining({ linkedDirs: [] }),
-      }),
-    );
+    // Chip ownership is reconstructed from the controlled metadata prop, so
+    // removal lands a render/effect cycle after the patch is issued and the
+    // parent round-trips the new metadata; await the settled chip state
+    // rather than sampling it in the same tick as the patch.
+    await waitFor(() => {
+      expect(screen.queryByTestId('staged-contexts')?.textContent ?? '').not.toContain('reference-dir');
+      expect(onProjectMetadataChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({ linkedDirs: [] }),
+        }),
+      );
+    });
   });
 
   // Two cases used to live here — "keeps a promoted context dir as the working

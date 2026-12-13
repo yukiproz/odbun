@@ -2695,6 +2695,11 @@ describe('ProjectView conversation run isolation', () => {
       daemonRuns.push(options);
       options.onRunCreated?.(`run-${daemonRuns.length}`);
       options.onRunStatus?.('running');
+      // Keep the run in flight: a stream that resolves without onDone is a
+      // completed run, and completion legitimately flushes the queued send
+      // before the interrupt below can happen. The late error is delivered
+      // through the captured handlers instead.
+      return new Promise<void>(() => {});
     });
 
     renderProjectView(

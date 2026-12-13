@@ -2855,7 +2855,12 @@ describe('App project creation routing', () => {
   it('uses a title hint only after loading the workspace-bound local row', async () => {
     stubWorkspaceContext('ws-1', 'wm-1');
     mockedListProjects.mockResolvedValue([]);
-    mockedGetProject.mockResolvedValueOnce({
+    // Not mockResolvedValueOnce: the directory-derived and
+    // /workspace/context-derived projections can both read the local row
+    // while racing to open it, and the daemon would answer each read with
+    // the same row. A one-shot value lets the losing projection consume
+    // the row and leaves the winner with the default null (Unavailable).
+    mockedGetProject.mockResolvedValue({
       id: 'project-shared',
       name: '共享项目',
       skillId: null,

@@ -1097,6 +1097,9 @@ describe('2026-09-14 retry replaces the old error surface without erasing histor
     expect(streamViaDaemon).not.toHaveBeenCalled();
     expect(chatSurface.props?.messages).toEqual([userMessage, planning, production]);
     view.unmount();
+    // Drop the unmounted surface's props so the wait below can only be
+    // satisfied by the remount's own render, not the stale capture.
+    chatSurface.props = null;
     renderProjectView(amrConfig);
     await waitFor(() => expect(chatSurface.props?.messages).toEqual([userMessage, planning, production]));
     expect(screen.queryByTestId('chat-run-error-card')).toBeNull();
@@ -1111,6 +1114,11 @@ describe('2026-09-14 retry replaces the old error surface without erasing histor
     await act(async () => gate.resolve(insufficient()));
     await waitFor(() => expect(screen.getByTestId('chat-upgrade-card')).toBeTruthy());
     view.unmount();
+    // Drop the unmounted surface's props: without this the waitFor below is
+    // satisfied instantly by the stale capture from the first mount, and the
+    // preserved-history assertion then races the remount's authoritative
+    // reload (which transiently renders without the failed row).
+    chatSurface.props = null;
     renderProjectView(amrConfig);
     // Wait for the remounted transcript to settle as a whole: the failed
     // history row is preserved exactly, while its consumed error card stays

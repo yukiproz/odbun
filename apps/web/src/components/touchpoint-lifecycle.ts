@@ -494,6 +494,14 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 * carry them.
 		 */
 		let revalidating = false;
+		/**
+		 * A wake that arrived while the guard was only being held through its
+		 * post-answer macrotask (see `revalidateOnce`). It is not part of the
+		 * burst the completed attempt deduplicated — it is a later, separate
+		 * return to the page — so it is queued and asked when the guard
+		 * releases instead of being dropped until the next heartbeat.
+		 */
+		let revalidateQueued = false;
 		/** When the current cycle began, so retries can be kept inside it. */
 		let cycleStart: Clock | null = null;
 		let status: LifecycleStatus = enabled && identity ? "loading" : null;
@@ -797,7 +805,19 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 * again: that is a person coming back to the app, not a loop.
 		 */
 		const revalidateOnce = () => {
-			if (stopped || ended || document.hidden || revalidating || request) return;
+			if (stopped || ended || document.hidden) return;
+			if (revalidating || request) {
+				// Queue only the guard-hold window: the attempt already answered
+				// (`request` is null) and the guard is being held purely so a
+				// coincident poll tick collapses into it. A wake in that window
+				// still gets its attempt, one macrotask later. While a request
+				// is genuinely in flight the wake is part of that attempt's
+				// burst and collapses as before. The poll tick itself never
+				// queues — it checks `revalidating` and stands down — so the
+				// heartbeat/poll coincidence still asks exactly once.
+				if (revalidating && !request) revalidateQueued = true;
+				return;
+			}
 			revalidating = true;
 			void refresh().finally(() => {
 				// Hold the guard through the next macrotask. The heartbeat bound
@@ -811,6 +831,10 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				clearTimeout(revalidateGuardTimer);
 				revalidateGuardTimer = setTimeout(() => {
 					revalidating = false;
+					if (revalidateQueued) {
+						revalidateQueued = false;
+						revalidateOnce();
+					}
 				}, 0);
 			});
 		};

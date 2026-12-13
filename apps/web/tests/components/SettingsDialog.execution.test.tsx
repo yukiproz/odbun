@@ -1821,9 +1821,14 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     fireEvent.blur(screen.getByLabelText('API key'));
 
     expect(await screen.findByText(/✓ Loaded \d+ models(?: from your account)?\./)).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Model' }).textContent).toContain(
-      'Endpoint Model (endpoint-model) · From your account',
-    );
+    // Discovery landing and the fresh custom provider adopting the endpoint
+    // model are separate commits; the Loaded line can render a cycle before
+    // the combobox reflects the adopted model.
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Model' }).textContent).toContain(
+        'Endpoint Model (endpoint-model) · From your account',
+      );
+    });
     await waitForPersist(
       onPersist,
       expect.objectContaining({
