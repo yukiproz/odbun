@@ -496,11 +496,10 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		let revalidating = false;
 		/**
 		 * A wake that arrived while an automatic attempt (heartbeat or
-		 * boundary probe) was in flight or its guard was being held through
-		 * the post-answer macrotask (see `revalidateOnce`). It is not part
-		 * of any burst that attempt deduplicated — it is a person returning
-		 * to the page — so it is queued and asked when the guard releases
-		 * instead of being dropped until the next heartbeat.
+		 * boundary probe) was still in flight (see `revalidateOnce`). It is
+		 * not part of any burst that attempt deduplicated — it is a person
+		 * returning to the page — so it is queued and asked the moment that
+		 * attempt settles instead of being dropped until the next heartbeat.
 		 */
 		let revalidateQueued = false;
 		/** Whether the attempt holding the guard was itself started by a wake. */
@@ -810,19 +809,34 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		const revalidateOnce = (fromWake = false) => {
 			if (stopped || ended || document.hidden) return;
 			if (revalidating || request) {
-				// Queue a wake that lands on an automatic attempt: a heartbeat
-				// or boundary probe is not the person's return, so the wake is
-				// not part of a burst that attempt deduplicated — whether it
-				// arrives while the probe is still in flight or in the
-				// post-answer guard hold that exists so a coincident poll tick
-				// collapses into it. It gets its own attempt as soon as the
-				// automatic attempt settles (or the guard hold ends). A wake
-				// landing on a wake-started attempt IS that
-				// return's burst (online + focus + pageshow) and collapses as
-				// before. The poll tick itself never queues — it checks
-				// `revalidating` and stands down — so the heartbeat/poll
-				// coincidence still asks exactly once.
-				if (fromWake && revalidating && !revalidateFromWake) revalidateQueued = true;
+				// A wake that lands on an automatic attempt gets its own
+				// attempt: a heartbeat or boundary probe is not the person's
+				// return, so the wake is not part of a burst that attempt
+				// deduplicated. While the probe is still in flight the wake
+				// queues and asks the moment it settles. In the post-answer
+				// guard hold — the attempt already answered, the guard is
+				// only being held so a coincident poll tick collapses into
+				// it — the wake asks immediately instead of queueing behind
+				// the hold timer: that timer is a clamped macrotask (a 0ms
+				// timer scheduled inside a timer task lands a millisecond
+				// or more out), so queueing would strand a recovery wake
+				// past the moment it should ask, and nothing else is due
+				// to release it promptly. Asking now is safe for the
+				// coincidence the hold exists for: the wake's own attempt
+				// holds the guard without a gap (`startRevalidation`
+				// clears the hold timer), so the poll tick still stands
+				// down and heartbeat/poll still asks exactly once. A wake
+				// landing on a wake-started attempt IS that return's burst
+				// (online + focus + pageshow) and collapses as before. The
+				// poll tick itself never queues — it checks `revalidating`
+				// and stands down.
+				if (fromWake && revalidating && !revalidateFromWake) {
+					if (!request) {
+						startRevalidation(true);
+						return;
+					}
+					revalidateQueued = true;
+				}
 				return;
 			}
 			startRevalidation(fromWake);

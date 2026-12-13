@@ -1282,7 +1282,13 @@ describe('2026-09-14 retry replaces the old error surface without erasing histor
     fetchChatRunStatus.mockImplementation(() => new Promise(() => {}));
     chatSurface.real = true;
     renderProjectView(amrConfig);
-    await waitFor(() => expect(chatSurface.props?.recoveryActionsBlockedReason).toBe('conversation-busy'));
+    // The blocked reason lands on the captured props before the loaded
+    // transcript renders the error card, so await the settled button
+    // itself — the same state asserted below — not just the reason.
+    await waitFor(() => {
+      expect(chatSurface.props?.recoveryActionsBlockedReason).toBe('conversation-busy');
+      expect((screen.getByTestId('chat-error-retry') as HTMLButtonElement).disabled).toBe(true);
+    });
     const retry = screen.getByTestId('chat-error-retry') as HTMLButtonElement;
     expect(retry.disabled).toBe(true);
 
