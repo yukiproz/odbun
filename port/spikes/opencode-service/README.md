@@ -155,20 +155,21 @@ registration file).
 
 ## Pinned binary
 
-From the `anomalyco/opencode` **v2.2.6** GitHub release:
+From the `anomalyco/opencode` **v2.5.1** GitHub release:
 
 - Asset: `opencode-linux-x64.tar.gz` (Linux x86-64, glibc — the
-  `ubuntu-latest` runner shape), 121,793,402 bytes.
-- URL: https://github.com/anomalyco/opencode/releases/download/v2.2.6/opencode-linux-x64.tar.gz
-- SHA-256: `08bb21d6326ce740d91cce7ebe88a6536933f6e1e30353b91a06b01f25da306c`
+  `ubuntu-latest` runner shape), 134,247,627 bytes.
+- URL: https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz
+- SHA-256: `44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def`
   — taken from the release asset digest served by the GitHub API and
   cross-checked against the `SHA256SUMS` file published in the same
   release and the downloaded tarball itself (all three identical).
 
-**Pin status:** v2.2.6 is now spike-verified — the 2026-11-07 OpenRouter
-run (42353229039) classified `RUN_OK` (see Results below). The pin
-moved to v2.2.6 on 2026-11-07 at Hadi's directive (his machine runs
-2.2.6; 2.2.5 is no longer in use there).
+**Pin status:** re-verification pending — the pin moved to v2.5.1 on
+2026-12-13 (update-to-latest program); the spike must classify
+`RUN_OK` against this binary before `PINNED_SERVICE_VERSION` in the
+daemon follows. The previously verified line is v2.2.6 (2026-11-07
+OpenRouter run 42353229039, `RUN_OK`; see Results below).
 
 ## Results
 
