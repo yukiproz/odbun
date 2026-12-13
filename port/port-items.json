@@ -55,14 +55,14 @@
       "id": "R1",
       "status": "landed",
       "summary": "Rewrite better-sqlite3 imports to runtime/db/better-sqlite3-shim.ts (bun:sqlite adapter); delete better-sqlite3 dependency + its rebuild stage",
-      "supersededBy": "never (core radical decision) — shrinks if upstream adopts bun:sqlite"
+      "supersededBy": "never (core radical decision) \u2014 shrinks if upstream adopts bun:sqlite"
     },
     {
       "file": "R2-bun-terminal-pty.patch",
       "id": "R2",
       "status": "landed",
       "summary": "Replace services/node-pty.ts loader with runtime/pty/bun-terminal.ts (Bun.spawn + Bun.Terminal); delete node-pty dependency",
-      "supersededBy": "never — gated on spikes/04 passing"
+      "supersededBy": "never \u2014 gated on spikes/04 passing"
     },
     {
       "file": "R3-bun-spawn.patch",
@@ -89,16 +89,16 @@
       "file": "-",
       "id": "V1",
       "status": "parked",
-      "summary": "Vela team/cloud integration PARKED in the Bun build (Hadi, 2026-11-06): upstream's external team CLI (daemon shells out via src/integrations/vela-command.ts; collab adapters, AMR runtime binary, login/billing/team-projects/share) is not carried by odbun's local/single-user web scope. Its 73 test suites are excluded on BOTH harnesses via apps/daemon/tests/parked-features.json (wired in apps/daemon/vitest.config.ts); production code stays in tree, dormant and untouched — Vela is rooted in 122 src files, so removal was rejected in favour of parking. Census and borderline calls: port/TEST-SUITES.md §8",
+      "summary": "Vela team/cloud integration PARKED in the Bun build (Hadi, 2026-11-06): upstream's external team CLI (daemon shells out via src/integrations/vela-command.ts; collab adapters, AMR runtime binary, login/billing/team-projects/share) is not carried by odbun's local/single-user web scope. Its 77 test suites (73 at park time, +4 from the v0.27.4 merge) are excluded on BOTH harnesses via apps/daemon/tests/parked-features.json (wired in apps/daemon/vitest.config.ts); production code stays in tree, dormant and untouched \u2014 Vela is rooted in 122 src files, so removal was rejected in favour of parking. Census and borderline calls: port/TEST-SUITES.md \u00a78",
       "supersededBy": "a future decision to carry team features"
     },
     {
       "file": "P6-DESIGN.md",
       "id": "P6",
       "status": "designed",
-      "summary": "OpenCode deep integration (design only, port/P6-DESIGN.md): odbun as a first-class client of the user's own opencode service daemon — no spawned servers, full v2 API surface (sessions, streaming, catalog, permissions, questions, MCP, steering, model switch) as a transport mode on the existing opencode def; CLI-spawn transport retires only after the doc's acceptance criteria pass"
+      "summary": "OpenCode deep integration (design only, port/P6-DESIGN.md): odbun as a first-class client of the user's own opencode service daemon \u2014 no spawned servers, full v2 API surface (sessions, streaming, catalog, permissions, questions, MCP, steering, model switch) as a transport mode on the existing opencode def; CLI-spawn transport retires only after the doc's acceptance criteria pass"
     }
   ],
   "version": 1,
-  "landedNote": "2026-11-06: P1-P5 + R1-R4 landed on main and verified (final one-tree verification: port/FINAL-VERIFY.md; GitHub Actions run 42076238873 all-green). R3 includes the R3b SpawnedAgentProcess redesign. Still open: live verification against Hadi's real OpenCode v2.2.5 binary, Vitest suites execution, R5 (Bun.serve probe) remains optional."
+  "landedNote": "2026-11-06: P1-P5 + R1-R4 landed on main and verified (final one-tree verification: port/FINAL-VERIFY.md; GitHub Actions run 42076238873 all-green). R3 includes the R3b SpawnedAgentProcess redesign. Still open: live verification against Hadi's real OpenCode v2.2.5 binary, Vitest suites execution, R5 (Bun.serve probe) remains optional. 2026-12-13: upstream base merged v0.27.0 -> v0.27.4 (delta-applied, CI 49129356533 all-green; record: port/TEST-SUITES.md \u00a712)."
 }

@@ -851,3 +851,43 @@ job is skipped and the run's conclusion follows the Bun gate; on
 an `update/**` branch the Node baseline actually runs. The
 throwaway branch `update/ci-gate-smoke` was deleted (remote +
 local) after verification.
+
+## 12. Upstream merge v0.27.0 → v0.27.4 (2026-12-13)
+
+Hadi ordered update-everything-to-latest; this stream took the
+full-merge path on `update/opendesign-v0.27.4`. odbun history is a
+scaffold import unrelated to upstream, so the upstream tree delta
+(`open-design-v0.27.0` 77b8eb8 → `open-design-v0.27.4` ed27ee5;
+514 files, +43,522/−3,064; the two tags are diverged release
+branches, 87 ahead / 30 behind) was applied three-way as ordinary
+commits (`cb1b060`, `4eb7ee0`, `4bdc6dc`) instead of a history merge.
+Exactly one textual conflict (an import line in
+`tests/media/failure-next-step-record.test.ts`).
+
+Merge fallout fixed in-slice:
+
+- New upstream `better-sqlite3` imports repointed at the R1 adapter
+  (`src/storage/input-checkpoint.ts`,
+  `src/collab/local-public-share-ownership.ts`,
+  `src/routes/telemetry.ts`, `tests/storage/input-checkpoint.test.ts`).
+- Vela park manifest 73 → **77** (+`vela-referral`, `vela-web-intent`
+  by §8.1 name census; +`collab/local-public-share-ownership`,
+  `legacy-public-share-http` by subject census).
+- Node-harness exclusions 435 → **437** (+`plugins-live-previews`,
+  `storage/input-checkpoint` — §4.1 bun:sqlite wall, from the CI log).
+- `run-terminal-reconciliation` now sorts readdir entries:
+  seeding order was filesystem-defined and the sibling-fact test
+  failed on order alone (PB1 precedent).
+- `MarketplaceView` test awaits the card, not just the grid
+  container (identical failure signature in CI 42353229444 and
+  49124710179 — a repeat pattern, fixed at the race).
+- Fetch-mock casts in two Vela tests for the bun check gate
+  (Bun fetch type vs `typeof fetch`).
+
+**Verification — CI run 49129356533, all 5 jobs success:**
+Bun gate daemon **983 files passed / 5 skipped (988); 12,791 tests
+passed / 26 skipped**, web **1,427 files; 15,852 tests passed /
+1 expected fail / 12 skipped**. Node baseline also green
+(daemon 561/15 skipped, 7,700 tests; web 1,427 files, 15,853 tests)
+— the earlier Node failures were purely the bun:sqlite wall, not
+upstream breakage. Typecheck, daemon smoke, port layer green.
