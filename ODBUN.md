@@ -14,7 +14,7 @@ tracked in `PORTING.md` — nothing here claims more than is proven.
 
 | Decision | Value |
 |---|---|
-| Base | Upstream release **open-design-v0.27.0** (commit `77b8eb8`), imported from a shallow reference checkout |
+| Base | Upstream release **open-design-v0.27.4** (commit `ed27ee5`); imported as v0.27.0 (`77b8eb8`), delta applied 2026-12-13 |
 | Runtime | **Bun 1.4.4 only — Node is dropped entirely** (install, build, runtime, tests, CI) |
 | Database | `bun:sqlite` via the port adapter (better-sqlite3 is removed, not shimmed at runtime) |
 | Processes / PTY / HTTP / fetch | `Bun.spawn` / `Bun.Terminal` / `Bun.serve` / native fetch (see `port/BUN-TECH.md` for the full technology ledger) |
