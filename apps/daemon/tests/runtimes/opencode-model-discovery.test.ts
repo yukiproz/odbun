@@ -69,7 +69,10 @@ describe('extractOpenCodeServerBaseUrl', () => {
 
 // The one-shot server prints its URL line before its listener accepts
 // connections (measured ~1 s), so the probe retries connection-level
-// failures inside its budget instead of fetching exactly once.
+// failures inside its budget instead of fetching exactly once. On
+// v2.5.1 the catalog additionally settles late: /api/model answers 200
+// with data: [] for the first ~2.3 s, so an empty catalog is retried
+// the same way (measured 2026-12-13 against the real binary).
 describe('fetchOpenCodeModelInfoWithRetry', () => {
   const payload = [
     {
@@ -133,5 +136,46 @@ describe('fetchOpenCodeModelInfoWithRetry', () => {
     });
     expect(models).toBeNull();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries an empty catalog while provider settlement is pending', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: payload }), { status: 200 }),
+      ) as unknown as typeof fetch;
+    const models = await fetchOpenCodeModelInfoWithRetry({
+      baseUrl: 'http://127.0.0.1:35933',
+      password: 'probe-pass',
+      deadline: Date.now() + 5_000,
+      fetchImpl,
+      retryDelayMs: 5,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    const target = models?.find((model) => model.id === 'meta/muse-spark-1.3-contributor');
+    expect(target?.reasoningOptions).toEqual([
+      { id: 'default', label: 'Default' },
+      { id: 'low', label: 'low' },
+      { id: 'xhigh', label: 'xhigh' },
+    ]);
+  });
+
+  it('resolves null when the catalog stays empty inside the budget', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(
+        async () => new Response(JSON.stringify({ data: [] }), { status: 200 }),
+      ) as unknown as typeof fetch;
+    const models = await fetchOpenCodeModelInfoWithRetry({
+      baseUrl: 'http://127.0.0.1:35933',
+      password: 'probe-pass',
+      deadline: Date.now() + 150,
+      fetchImpl,
+      retryDelayMs: 10,
+    });
+    expect(models).toBeNull();
+    expect(vi.mocked(fetchImpl).mock.calls.length).toBeGreaterThan(1);
   });
 });
