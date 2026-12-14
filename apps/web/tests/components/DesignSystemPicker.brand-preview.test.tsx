@@ -180,7 +180,7 @@ describe('DesignSystemPicker brand preview', () => {
       expect(fetchDesignSystemMock).toHaveBeenCalledWith('clay', null);
     });
     expect(await screen.findByTestId('project-ds-picker-preview-kit-view')).toBeTruthy();
-    expect(screen.getByText('Friendly tactile product UI.')).toBeTruthy();
+    expect(await screen.findByText('Friendly tactile product UI.')).toBeTruthy();
     expect(screen.queryByTestId('design-kit-logo-section')).toBeNull();
     expect(screen.queryByTestId('project-ds-picker-preview-frame')).toBeNull();
   });

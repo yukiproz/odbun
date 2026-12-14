@@ -197,6 +197,27 @@ function verifySrcDocTransport(frame: HTMLIFrameElement) {
   )?.[1];
   expect(generation).toBeTruthy();
   const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+  // Simulate the live srcdoc bridge: answer every transport probe, including
+  // probes from a later real iframe load during the long fake-timer advance.
+  // Without a bridge answer the probe timeout legitimately remounts the
+  // iframe, which is not what these scope-renewal cases are testing.
+  postMessage.mockImplementation(((message: unknown) => {
+    const probeMessage = message as { type?: unknown; generation?: string; probeId?: string };
+    if (probeMessage.type !== 'od:srcdoc-transport-ready-probe') return;
+    queueMicrotask(() => {
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          data: {
+            type: 'od:srcdoc-transport-activated',
+            generation: probeMessage.generation ?? generation,
+            probeId: probeMessage.probeId,
+            bodyComplete: true,
+          },
+        }));
+      });
+    });
+  }) as typeof frame.contentWindow.postMessage);
   fireEvent.load(frame);
   const probe = postMessage.mock.calls.find(
     ([message]) => (message as { type?: unknown }).type === 'od:srcdoc-transport-ready-probe',

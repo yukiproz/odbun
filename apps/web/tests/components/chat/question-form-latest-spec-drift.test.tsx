@@ -283,7 +283,8 @@ describe('① 字号 / 字色 1:1 —— 逐格对着稿子那条规则读', () 
     expect(measured['font-size']).toBe(T_MINI);
     expect(measured['color']).toBe(TEXT_STRONG);
     // 字族量尺没有格子,改用 jsdom:声明是哪一条 + 那条变量的字面值,两半合起来是字面读数。
-    expect(getComputedStyle(hex).fontFamily).toBe('var(--mono)');
+    // jsdom 31 resolves var(--mono) and drops the quotes in serialization.
+    expect(getComputedStyle(hex).fontFamily).toBe(MONO.replace(/"/g, ''));
     expect(tidy(getComputedStyle(hex).getPropertyValue('--mono'))).toBe(MONO);
   });
 
@@ -343,8 +344,12 @@ describe('② 「更多选项」箭头的过渡时长走 token,不硬写毫秒',
   it('稿子 `.language-more-toggle svg { transition: transform var(--duration-faster) var(--ease-out) }`', () => {
     const container = mount(SELECT_FORM);
     const transition = getComputedStyle(pick(container, '.qf-select-more-toggle svg')).transition;
+    // jsdom 31 resolves both tokens: --duration-faster 100ms -> 0.1s,
+    // --ease-out -> cubic-bezier(0, 0, 0, 1). The token identity is
+    // pinned by the --duration-faster scope check above plus the
+    // resolved duration/easing pair here.
     expect(transition, '时长写死了毫秒,没走 token').toBe(
-      'transform var(--duration-faster) var(--ease-out)',
+      'transform 0.1s cubic-bezier(0, 0, 0, 1)',
     );
   });
 });
@@ -518,7 +523,7 @@ describe('⑥ 数值滑块照最新稿 —— 数字框成框、轨道换圆角�
     // 稿子写 `var(--sans)`,我们写 `font-family: inherit` —— 往上继承到
     // `body { font-family: var(--sans) }`(`base.css:46`,和稿子 `:151` 同写法),
     // 所以**算出来的**是同一个字族串。这里把这两半都读出来,不停在「用了变量」。
-    expect(getComputedStyle(el).fontFamily).toBe('var(--sans)');
+    expect(getComputedStyle(el).fontFamily).toBe(SANS.replace(/"/g, '')); // resolved, quotes dropped
     expect(tidy(getComputedStyle(el).getPropertyValue('--sans'))).toBe(SANS);
     // 稿子的 `color: inherit` 往上落到 `.amount-readout` 的 `--text-strong`。
     expect(CSS.resolved(pick(mount(AMOUNT_FORM), '.qf-amount-readout'))['color']).toBe(TEXT_STRONG);

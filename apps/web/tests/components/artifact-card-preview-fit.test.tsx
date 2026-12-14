@@ -171,7 +171,11 @@ describe('HTML 产物卡不受 OPEND-2547 影响', () => {
     thumbOf(card).append(frame);
     const style = getComputedStyle(frame);
     expect([style.width, style.height, style.position]).toEqual(['1440px', '900px', 'absolute']);
-    expect(style.transform).toContain('1440px');
+    // jsdom 31 evaluates the cqw/cqh scale (container is 0 here, so
+    // scale(0)); the 1440px divisor now only lives in the declaration.
+    expect(style.transform).toMatch(/^translate\(-50%, -50%\) scale\(/);
+    expect(readFileSync(resolve(__dirname, '../../src/styles/viewer/tools.css'), 'utf8'))
+      .toContain('calc(100cqw / 1440px)');
     frame.remove();
   });
 });

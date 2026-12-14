@@ -1097,6 +1097,9 @@ describe('2026-09-14 retry replaces the old error surface without erasing histor
     expect(streamViaDaemon).not.toHaveBeenCalled();
     expect(chatSurface.props?.messages).toEqual([userMessage, planning, production]);
     view.unmount();
+    // Drop the unmounted surface's props so the wait below can only be
+    // satisfied by the remount's own render, not the stale capture.
+    chatSurface.props = null;
     renderProjectView(amrConfig);
     await waitFor(() => expect(chatSurface.props?.messages).toEqual([userMessage, planning, production]));
     expect(screen.queryByTestId('chat-run-error-card')).toBeNull();
@@ -1111,11 +1114,20 @@ describe('2026-09-14 retry replaces the old error surface without erasing histor
     await act(async () => gate.resolve(insufficient()));
     await waitFor(() => expect(screen.getByTestId('chat-upgrade-card')).toBeTruthy());
     view.unmount();
+    // Drop the unmounted surface's props: without this the waitFor below is
+    // satisfied instantly by the stale capture from the first mount, and the
+    // preserved-history assertion then races the remount's authoritative
+    // reload (which transiently renders without the failed row).
+    chatSurface.props = null;
     renderProjectView(amrConfig);
-    await waitFor(() => expect(chatSurface.props?.messages.some((message) =>
-      message.id === cloudFailedAssistant.id,
-    )).toBe(true));
-    expect(screen.queryByTestId('chat-run-error-card')).toBeNull();
+    // Wait for the remounted transcript to settle as a whole: the failed
+    // history row is preserved exactly, while its consumed error card stays
+    // gone. Checking the card synchronously after the row first appears
+    // races the authoritative reload that follows it.
+    await waitFor(() => {
+      expect(chatSurface.props?.messages).toEqual([userMessage, cloudFailedAssistant]);
+      expect(screen.queryByTestId('chat-run-error-card')).toBeNull();
+    });
     expectOriginalFailurePreserved();
   });
 
@@ -1270,7 +1282,13 @@ describe('2026-09-14 retry replaces the old error surface without erasing histor
     fetchChatRunStatus.mockImplementation(() => new Promise(() => {}));
     chatSurface.real = true;
     renderProjectView(amrConfig);
-    await waitFor(() => expect(chatSurface.props?.recoveryActionsBlockedReason).toBe('conversation-busy'));
+    // The blocked reason lands on the captured props before the loaded
+    // transcript renders the error card, so await the settled button
+    // itself — the same state asserted below — not just the reason.
+    await waitFor(() => {
+      expect(chatSurface.props?.recoveryActionsBlockedReason).toBe('conversation-busy');
+      expect((screen.getByTestId('chat-error-retry') as HTMLButtonElement).disabled).toBe(true);
+    });
     const retry = screen.getByTestId('chat-error-retry') as HTMLButtonElement;
     expect(retry.disabled).toBe(true);
 

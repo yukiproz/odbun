@@ -408,7 +408,7 @@ describe('deck bridge - keyboard paging keeps page counters in sync', () => {
         data: { type: 'od:slide', action: 'go', index: 2, protocolVersion: 2 },
       }));
       await vi.advanceTimersByTimeAsync(2000);
-      expect(track.style.transform).toBe('translateX(-0vw)');
+      expect(track.style.transform).toBe('translateX(0vw)');
       expect(pagerCur.textContent).toBe('1');
       expect(visited).toEqual([]);
 
@@ -495,7 +495,7 @@ describe('deck bridge - keyboard paging keeps page counters in sync', () => {
     }));
     await new Promise<void>((resolve) => win.setTimeout(resolve, 500));
 
-    expect(track.style.transform).toBe('translateX(-0vw)');
+    expect(track.style.transform).toBe('translateX(0vw)');
     expect(pagerCur.textContent).toBe('1');
     expect(win.document.querySelectorAll('.slide')[0]?.classList.contains('is-active')).toBe(true);
     // The second selection arrives before the document-listener probe has

@@ -838,6 +838,15 @@ describe('ProjectView pending prompt seeding', () => {
     const onTouchProject = vi.fn();
     renderProjectView(project(projectId), vi.fn(), { onTouchProject });
     await screen.findByText(`conv-${projectId}`);
+    // The conversation id renders before its transcript loads; handleSend
+    // refuses (returns false, nothing queued) until messagesConversationId
+    // catches up, which is exactly the window sendDisabled covers. Await the
+    // settled, send-enabled render before invoking onSend from it.
+    await waitFor(() => {
+      const props = chatPaneSpy.mock.calls.at(-1)?.[0];
+      expect(props?.activeConversationId).toBe(`conv-${projectId}`);
+      expect(props?.sendDisabled).toBe(false);
+    });
     await act(async () => {
       await chatPaneSpy.mock.calls.at(-1)?.[0].onSend('Automatic repair', [], [], {
         queueOnly: true, systemSubmission: true,
@@ -1309,6 +1318,15 @@ describe('ProjectView pending prompt seeding', () => {
     expect(mockedContinueBrandExtraction).toHaveBeenCalledWith('brand-retry');
     await waitFor(() => expect(onDesignSystemsRefresh).toHaveBeenCalled());
     await waitFor(() => expect(onProjectsRefresh).toHaveBeenCalled());
+    // The refresh callbacks fire when a post-extraction refresh starts,
+    // not when it settles; the settled openRequest state is only
+    // guaranteed once the whole continue flow finishes (its finally
+    // clears the busy flag). Under the Bun harness that settle can lag
+    // the callbacks by more than one waitFor budget, so await the busy
+    // flag first. The openRequest assertion itself is unchanged.
+    await waitFor(() => {
+      expect(chatPaneSpy.mock.calls.at(-1)?.[0].continueBrandExtractionBusy).toBe(false);
+    });
     await waitFor(() => {
       expect(
         fileWorkspaceSpy.mock.calls.some(([props]) =>

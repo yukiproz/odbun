@@ -108,9 +108,25 @@ export function BrandLogo({
   const first: LogoStage = bid ? 'brand' : logoSrc ? 'custom' : host ? 'favicon' : 'letter';
   const workspaceIdentity = workspaceIdentityCacheKey(workspaceContext);
   const [stage, setStage] = useState<LogoStage>(first);
-  useEffect(() => {
+  // Retry from the first stage only when the logo's identity actually
+  // changes (a new brand/host, a resolved Workspace scope, or an advanced
+  // read generation). Adjust during render instead of in an effect: the
+  // mount effect's reset could flush after an early img error had already
+  // advanced the stage to the favicon fallback, clobbering it back to the
+  // failing brand source with no further error event to recover from.
+  const stageResetKey = JSON.stringify([
+    first,
+    bid ?? null,
+    logoSrc ?? null,
+    host ?? null,
+    workspaceIdentity,
+    readGeneration ?? null,
+  ]);
+  const [appliedStageResetKey, setAppliedStageResetKey] = useState(stageResetKey);
+  if (appliedStageResetKey !== stageResetKey) {
+    setAppliedStageResetKey(stageResetKey);
     setStage(first);
-  }, [first, bid, logoSrc, host, workspaceIdentity, readGeneration]);
+  }
 
   const src =
     stage === 'brand' && bid

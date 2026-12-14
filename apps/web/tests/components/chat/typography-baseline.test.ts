@@ -171,8 +171,13 @@ function read(id: string): Typography {
     fontSize: cs.fontSize,
     fontWeight: cs.fontWeight,
     lineHeight: cs.lineHeight,
-    // jsdom 不做 used-value 折算,自己算:无单位行高 = 倍数 × 自己的字号
-    lineHeightPx: Number.parseFloat(cs.lineHeight) * Number.parseFloat(cs.fontSize),
+    // jsdom 31 folds unitless line-height into a used px value;
+    // percentages still read back as % and need folding by hand.
+    lineHeightPx: cs.lineHeight.endsWith('px')
+      ? Number.parseFloat(cs.lineHeight)
+      : cs.lineHeight.endsWith('%')
+        ? (Number.parseFloat(cs.lineHeight) / 100) * Number.parseFloat(cs.fontSize)
+        : Number.parseFloat(cs.lineHeight) * Number.parseFloat(cs.fontSize),
   };
 }
 
@@ -220,7 +225,7 @@ describe('chat 根的排版基线', () => {
     const seam = read('seam');
     expect(seam.fontWeight).toBe('500');
     expect(seam.fontSize).toBe('13px');
-    expect(seam.lineHeight).toBe('1.5');
+    expect(seam.lineHeight).toBe('19.5px'); // 1.5 folded at 13px by jsdom 31
     expect(seam.lineHeightPx).toBeCloseTo(19.5, 5);
   });
 
@@ -317,7 +322,7 @@ describe('新基线下,面板里各层的最终计算值', () => {
     const bubble = read('user-bubble');
     expect(bubble.fontSize).toBe('13px');
     expect(bubble.fontWeight).toBe('500');
-    expect(bubble.lineHeight).toBe('1.7');
+    expect(bubble.lineHeight).toBe('22.1px'); // 1.7 folded at 13px by jsdom 31
     expect(bubble.lineHeightPx).toBeCloseTo(22.1, 1);
   });
 
@@ -369,7 +374,7 @@ describe('新基线下,面板里各层的最终计算值', () => {
     expect(
       getComputedStyle(document.getElementById('bare-button')!).fontFamily,
       '字族也要跟着继承 —— 稿子的 button 复位写的是 font-family: inherit',
-    ).toBe(DESIGN_SANS);
+    ).toBe(DESIGN_SANS.replace(/"/g, '')); // jsdom 31 drops quotes in font-family serialization
   });
 
   /**

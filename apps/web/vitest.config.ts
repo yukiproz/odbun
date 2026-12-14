@@ -1,6 +1,17 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
+// jsdom 31 needs undici's decompress interceptor; Bun's built-in undici
+// lacks it (see tests/setup/undici-decompress-shim.cjs). Preload the shim
+// into worker processes via BUN_OPTIONS so it lands before vitest creates
+// the jsdom environment. No-op under the Node harness.
+if (typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined') {
+  const shim = resolve(__dirname, 'tests/setup/undici-decompress-shim.cjs');
+  process.env.BUN_OPTIONS = [process.env.BUN_OPTIONS, `--preload ${shim}`]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export default defineConfig({
   resolve: {
     alias: {

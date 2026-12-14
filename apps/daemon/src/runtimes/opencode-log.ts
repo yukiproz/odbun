@@ -22,10 +22,10 @@ export interface OpenCodeServiceFailure {
 // so we read the same files the spawned CLI wrote. Null when neither var is
 // set (we have no basis to guess a path).
 export function resolveOpenCodeLogDir(
-  env: Record<string, string | undefined>,
+  env: Record<string, string | undefined> | null | undefined,
 ): string | null {
-  const xdg = typeof env.XDG_DATA_HOME === 'string' ? env.XDG_DATA_HOME.trim() : '';
-  const home = typeof env.HOME === 'string' ? env.HOME.trim() : '';
+  const xdg = typeof env?.XDG_DATA_HOME === 'string' ? env.XDG_DATA_HOME.trim() : '';
+  const home = typeof env?.HOME === 'string' ? env.HOME.trim() : '';
   const base = xdg || (home ? path.join(home, '.local', 'share') : '');
   if (!base) return null;
   return path.join(base, 'opencode', 'log');
@@ -166,7 +166,7 @@ export function extractOpenCodeServiceFailure(
 // log dir from the spawned agent's env, read the newest log tail (bound to
 // the current run via `since`), and classify it.
 export function readOpenCodeServiceFailure(
-  env: Record<string, string | undefined>,
+  env: Record<string, string | undefined> | null | undefined,
   options: { since?: number } = {},
 ): OpenCodeServiceFailure | null {
   const logDir = resolveOpenCodeLogDir(env);

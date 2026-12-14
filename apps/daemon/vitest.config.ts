@@ -20,6 +20,16 @@ import { defineConfig } from 'vitest/config';
 // mechanism retires with the Node track.
 const runningUnderBun = typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined';
 
+// jsdom 31 needs undici's decompress interceptor; Bun's built-in undici
+// lacks it (see tests/setup-undici-shim.cjs). Preload the shim into worker
+// processes via BUN_OPTIONS so it lands before any JSDOM construction.
+if (runningUnderBun) {
+  const shim = new URL('./tests/setup-undici-shim.cjs', import.meta.url).pathname;
+  process.env.BUN_OPTIONS = [process.env.BUN_OPTIONS, `--preload ${shim}`]
+    .filter(Boolean)
+    .join(' ');
+}
+
 const nodeHarnessExclusions: string[] = runningUnderBun
   ? []
   : (

@@ -290,7 +290,13 @@ describe('ProjectView conversation delete', () => {
 
     renderProjectView(onProjectsRefresh);
 
-    await waitFor(() => expect(chatPaneProps.onDeleteConversation).toBeDefined());
+    // ChatPane can expose its callback before workspace scope settles;
+    // deleting while still viewer-only is a no-op, so wait for the real
+    // permission state as well.
+    await waitFor(() => {
+      expect(chatPaneProps.onDeleteConversation).toBeDefined();
+      expect(chatPaneProps.viewerOnly).toBe(false);
+    });
 
     await act(async () => {
       await chatPaneProps.onDeleteConversation!('conv-1');
@@ -320,7 +326,13 @@ describe('ProjectView conversation delete', () => {
 
     renderProjectView(vi.fn());
 
-    await waitFor(() => expect(chatPaneProps.onDeleteConversation).toBeDefined());
+    // ChatPane can expose its callback before workspace scope settles;
+    // deleting while still viewer-only is a no-op, so wait for the real
+    // permission state as well.
+    await waitFor(() => {
+      expect(chatPaneProps.onDeleteConversation).toBeDefined();
+      expect(chatPaneProps.viewerOnly).toBe(false);
+    });
     await waitFor(() => expect(chatPaneProps.activeConversationId).toBe('conv-1'));
 
     await act(async () => {
@@ -349,7 +361,13 @@ describe('ProjectView conversation delete', () => {
 
     renderProjectView(vi.fn());
 
-    await waitFor(() => expect(chatPaneProps.onDeleteConversation).toBeDefined());
+    // ChatPane can expose its callback before workspace scope settles;
+    // deleting while still viewer-only is a no-op, so wait for the real
+    // permission state as well.
+    await waitFor(() => {
+      expect(chatPaneProps.onDeleteConversation).toBeDefined();
+      expect(chatPaneProps.viewerOnly).toBe(false);
+    });
     await waitFor(() => expect(chatPaneProps.activeConversationId).toBe('conv-1'));
 
     await act(async () => {

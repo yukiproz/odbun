@@ -164,8 +164,8 @@ describe('意图澄清卡 · 自由填写的左右内距与底下的余量', () 
     // 它躺在选项行里,不是 `.question-form-body` 的直系孩子
     expect(own!.closest('.question-form-body > *')?.classList.contains('qf-options')).toBe(true);
     const cs = getComputedStyle(own!);
-    expect(cs.marginLeft).toBe('0');
-    expect(cs.marginRight).toBe('0');
+    expect(cs.marginLeft).toBe('0px'); // jsdom 31 serializes zero lengths with units
+    expect(cs.marginRight).toBe('0px');
     expect(cs.width).toBe('100%');
   });
 
@@ -185,7 +185,7 @@ describe('意图澄清卡 · 自由填写的左右内距与底下的余量', () 
     fireEvent.click(within(root).getByRole('button', { name: '自己填' }));
     const inner = root.querySelector<HTMLElement>('.qf-own-input');
     expect(inner, '展开后的「自己填」输入没渲染出来').toBeTruthy();
-    expect(getComputedStyle(inner!).marginLeft).toBe('0');
+    expect(getComputedStyle(inner!).marginLeft).toBe('0px');
     expect(getComputedStyle(inner!).width).toBe('100%');
   });
 

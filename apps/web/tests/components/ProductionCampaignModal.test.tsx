@@ -703,7 +703,24 @@ describe("Production campaign live refresh", () => {
 	);
 
 	beforeEach(() => {
-		vi.useFakeTimers();
+		// Fake only the clocks this suite advances. Vitest 5's default set
+		// also fakes setImmediate/Intl/Temporal/hrtime, which React's
+		// scheduler and the runtime reach for; with those faked the passive
+		// effects that start the loader never flush and every case reads as
+		// a component that never asked. The impression suite below pins the
+		// same set for the same reason.
+		vi.useFakeTimers({
+			toFake: [
+				"Date",
+				"performance",
+				"setTimeout",
+				"clearTimeout",
+				"setInterval",
+				"clearInterval",
+				"requestAnimationFrame",
+				"cancelAnimationFrame",
+			],
+		});
 		available = false;
 		hidden = false;
 		fetchMock.mockClear();
@@ -730,7 +747,11 @@ describe("Production campaign live refresh", () => {
 				sessionSubject="poll-user"
 			/>,
 		);
-		await act(async () => {});
+		// Flush the passive effects that start the loader; under fake timers
+		// they are scheduled work, not something an empty act turn drains.
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(0);
+		});
 		return view;
 	};
 

@@ -448,10 +448,13 @@ describe("lockWebTouchpointModalScroll", () => {
 		const second = lockWebTouchpointModalScroll();
 		try {
 			// jsdom checks the CSS contract; the browser reproduction checks layout on resize.
-			expect(document.body.style.width).toBe(`calc(100vw - ${gutter}px)`);
+			// jsdom 31's CSSOM serializes the subtraction the lock writes
+			// (calc(100vw - Npx)) in normalized form, as addition of a negative
+			// length; the computed width is the same viewport-minus-gutter value.
+			expect(document.body.style.width).toBe(`calc(${-gutter}px + 100vw)`);
 			expect(document.body.style.getPropertyValue("--web-modal-scrollbar-width")).toBe(`${gutter}px`);
 			first();
-			expect(document.body.style.width).toBe(`calc(100vw - ${gutter}px)`);
+			expect(document.body.style.width).toBe(`calc(${-gutter}px + 100vw)`);
 		} finally {
 			first();
 			second();

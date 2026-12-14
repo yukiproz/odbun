@@ -36,7 +36,7 @@ describe('HyperFrames composition scaffold', () => {
       expect(source).toContain('src="./gsap.min.js"');
       expect(source).not.toContain('cdn.jsdelivr.net');
       expect(source).toContain('data-od-motion-source-player');
-      expect(await readFile(path.join(projectDir, result.compositionDir, 'gsap.min.js'), 'utf8')).toContain('GSAP 3.14.2');
+      expect(await readFile(path.join(projectDir, result.compositionDir, 'gsap.min.js'), 'utf8')).toContain('GSAP 3.15.1');
     }
   });
 

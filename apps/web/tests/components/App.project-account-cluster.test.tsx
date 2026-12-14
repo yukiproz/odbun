@@ -494,7 +494,9 @@ describe('project route — floating account cluster', () => {
     const view = render(<App />);
 
     expect(await screen.findByText('Project view')).toBeTruthy();
-    expect(projectViewMountedMock).toHaveBeenCalledTimes(1);
+    // The mount effect can land after the text under React 19 scheduling
+    // (observed on the Bun harness); await the same final state.
+    await waitFor(() => expect(projectViewMountedMock).toHaveBeenCalledTimes(1));
     expect(projectViewUnmountedMock).not.toHaveBeenCalled();
 
     useProjectRouteWorkspaceContextMock.mockReturnValue({

@@ -9110,7 +9110,22 @@ export function ProjectView({
         // remains `false`. The comment itself is never deleted by a send.
         return true;
       }
-      if (currentConversationBusy) {
+      // The streaming marker is claimed synchronously when a send paints
+      // its turn, while `currentConversationBusy` only reflects it after
+      // the next render commits. A second send dispatched in that window
+      // (a queued drain resuming after its registration await, or a manual
+      // click through the pre-paint closure) still sees the idle closure
+      // and would paint over the first turn and start an overlapping run.
+      // Treat the live marker for this conversation as busy so exactly
+      // one send wins the idle window and the other queues / stays queued.
+      if (
+        currentConversationBusy
+        || streamingConversationIdRef.current === activeConversationId
+      ) {
+        // A queue drain that loses the race to a manual send is already in
+        // the queue; re-queueing it would duplicate the item. It stays put
+        // and the drain effect retries it when the conversation frees up.
+        if (meta?.queueDrain) return false;
         queueChatSendForCurrentConversation({
           conversationId: activeConversationId,
           prompt,
@@ -9148,7 +9163,7 @@ export function ProjectView({
         amrGateApplies
         && amrGateInFlightConversationsRef.current.has(activeConversationId)
       ) {
-        if (retryTarget) return false;
+        if (retryTarget || meta?.queueDrain) return false;
         queueChatSendForCurrentConversation({
           conversationId: activeConversationId,
           prompt,
@@ -9938,15 +9953,30 @@ export function ProjectView({
       };
 
       const updateAssistant = (updater: (prev: ChatMessage) => ChatMessage) => {
+        // React 19 may defer (or repeat) state updater functions, so the
+        // live controller cannot learn the newest assistant message from a
+        // side effect inside setMessages: async completion paths read
+        // latestAssistantMsg before the queued render runs and would
+        // finalize from a stale, empty message. Apply the updater to the
+        // controller's latest message synchronously, then reconcile with
+        // the rendered list below.
+        const base = latestAssistantMsg;
+        const updated = updater(base);
+        latestAssistantMsg = updated;
         setMessages((curr) => {
           const messageIndex = curr.findIndex((message) => message.id === assistantId);
           if (messageIndex >= 0) {
             const previous = curr[messageIndex]!;
-            const updated = updater(previous);
-            latestAssistantMsg = updated;
-            if (updated === previous) return curr;
+            // If an external write diverged from the controller's base,
+            // re-apply the updater to that newer row instead of clobbering
+            // it; otherwise the synchronously computed row is authoritative.
+            const reconciled = previous === base || previous === updated
+              ? updated
+              : updater(previous);
+            if (reconciled !== updated) latestAssistantMsg = reconciled;
+            if (reconciled === previous) return curr;
             const next = curr.slice();
-            next[messageIndex] = updated;
+            next[messageIndex] = reconciled;
             return next;
           }
 
@@ -9969,8 +9999,6 @@ export function ProjectView({
           ) {
             return curr;
           }
-          const updated = updater(latestAssistantMsg);
-          latestAssistantMsg = updated;
           const userAlreadyPresent = curr.some((message) => message.id === userMsg.id);
           return [
             ...curr,
@@ -11748,6 +11776,14 @@ export function ProjectView({
     setSlideNavRequest({ name: target.filePath, slideIndex: target.slideIndex, nonce: Date.now() });
   }, []);
 
+  // Latest handleSend, for dispatch after an await: the registration below
+  // can outlive a manual send starting in the same idle window, and the
+  // captured closure would still see that window's not-busy state and paint
+  // the queued turn over the manual one. The current render's handleSend
+  // sees the settled busy state and leaves the item queued instead.
+  const handleSendRef = useRef(handleSend);
+  handleSendRef.current = handleSend;
+
   // Starts a queued send. One that ends without a run stays in the queue, but
   // no longer holds its comments.
   const startQueuedChatSend = useCallback(async (item: QueuedChatSend): Promise<boolean> => {
@@ -11763,7 +11799,18 @@ export function ProjectView({
           return false;
         }
       }
-      started = await handleSend(
+      // A manual send won the idle window while registration was in flight:
+      // stay queued (comments still held) for the drain effect to retry.
+      // The busy ref only updates on render commit, so also check the
+      // streaming marker the winning send claimed synchronously at paint.
+      if (
+        item.conversationId === activeConversationIdRef.current
+        && (
+          currentConversationBusyRef.current
+          || streamingConversationIdRef.current === item.conversationId
+        )
+      ) return false;
+      started = await handleSendRef.current(
         item.prompt,
         item.attachments,
         item.commentAttachments,
@@ -11774,7 +11821,7 @@ export function ProjectView({
     }
     if (!started) releaseCommentsOfSendWithoutRun(item);
     return started;
-  }, [handleSend, releaseCommentsOfSendWithoutRun]);
+  }, [releaseCommentsOfSendWithoutRun]);
   // An awaited preflight may outlive the active run. Dispatch through the
   // current render so handleSend sees its settled busy state, after the
   // explicit item's scope/account/model guards have been checked again.

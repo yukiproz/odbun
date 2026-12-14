@@ -30,7 +30,7 @@ import {
   constants as perfConstants,
   monitorEventLoopDelay,
   PerformanceObserver,
-  type IntervalHistogram,
+  type ELDHistogram,
 } from 'node:perf_hooks';
 import v8 from 'node:v8';
 
@@ -261,7 +261,7 @@ export function createDaemonHealth(options: DaemonHealthOptions) {
   let sampleTimer: ReturnType<typeof setInterval> | null = null;
   let summaryTimer: ReturnType<typeof setInterval> | null = null;
   let gcObserver: PerformanceObserver | null = null;
-  let loopDelay: IntervalHistogram | null = null;
+  let loopDelay: ELDHistogram | null = null;
   let onExit: ((code: number) => void) | null = null;
   let stopped = false;
 

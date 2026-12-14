@@ -438,9 +438,14 @@ describe('RecentProjectsStrip', () => {
     });
 
     await waitFor(() => expect(container.querySelector('.recent-projects__card-thumb-html')).not.toBeNull());
-    expect(
-      (container.querySelector('iframe') as HTMLIFrameElement | null)?.getAttribute('src'),
-    ).toContain('workspaceId=ws-1');
+    // The thumb container flips to the html cover before the verified frame
+    // inside it finishes its in-view/load-slot effect chain and mounts the
+    // iframe; await the frame itself, not just its container.
+    await waitFor(() => {
+      expect(
+        (container.querySelector('iframe') as HTMLIFrameElement | null)?.getAttribute('src'),
+      ).toContain('workspaceId=ws-1');
+    });
     const readyProjectCalls = vi.mocked(fetchProjectFiles).mock.calls.filter(
       ([id]) => id === 'project-ready',
     );

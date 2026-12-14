@@ -243,7 +243,7 @@ describe("HoverTouchpointOverlay interaction boundary", () => {
 				fireEvent.blur(from!, { relatedTarget: to });
 				await Promise.resolve();
 			});
-			expect(entry).toHaveAttribute("aria-expanded", "true");
+			expect(entry.getAttribute("aria-expanded")).toBe("true");
 			expect(layer!.parentElement).not.toHaveAttribute("hidden");
 		}
 		for (const relatedTarget of [document.body, null]) {

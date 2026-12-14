@@ -472,6 +472,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		let boundaryTimer: ReturnType<typeof setTimeout> | undefined;
 		let retryTimer: ReturnType<typeof setTimeout> | undefined;
 		let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
+		let revalidateGuardTimer: ReturnType<typeof setTimeout> | undefined;
 		let retryIndex = 0;
 		/**
 		 * OPEND-3436. True while the runtime is not being reached — whether a
@@ -493,6 +494,16 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 * carry them.
 		 */
 		let revalidating = false;
+		/**
+		 * A wake that arrived while an automatic attempt (heartbeat or
+		 * boundary probe) was still in flight (see `revalidateOnce`). It is
+		 * not part of any burst that attempt deduplicated — it is a person
+		 * returning to the page — so it is queued and asked the moment that
+		 * attempt settles instead of being dropped until the next heartbeat.
+		 */
+		let revalidateQueued = false;
+		/** Whether the attempt holding the guard was itself started by a wake. */
+		let revalidateFromWake = false;
 		/** When the current cycle began, so retries can be kept inside it. */
 		let cycleStart: Clock | null = null;
 		let status: LifecycleStatus = enabled && identity ? "loading" : null;
@@ -795,11 +806,81 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 * still collapses to one. A later, separate event may of course ask
 		 * again: that is a person coming back to the app, not a loop.
 		 */
-		const revalidateOnce = () => {
-			if (stopped || ended || document.hidden || revalidating || request) return;
+		const revalidateOnce = (fromWake = false) => {
+			if (stopped || ended || document.hidden) return;
+			if (revalidating || request) {
+				// A wake that lands on an automatic attempt gets its own
+				// attempt: a heartbeat or boundary probe is not the person's
+				// return, so the wake is not part of a burst that attempt
+				// deduplicated. While the probe is still in flight the wake
+				// queues and asks the moment it settles. In the post-answer
+				// guard hold — the attempt already answered, the guard is
+				// only being held so a coincident poll tick collapses into
+				// it — the wake asks immediately instead of queueing behind
+				// the hold timer: that timer is a clamped macrotask (a 0ms
+				// timer scheduled inside a timer task lands a millisecond
+				// or more out), so queueing would strand a recovery wake
+				// past the moment it should ask, and nothing else is due
+				// to release it promptly. Asking now is safe for the
+				// coincidence the hold exists for: the wake's own attempt
+				// holds the guard without a gap (`startRevalidation`
+				// clears the hold timer), so the poll tick still stands
+				// down and heartbeat/poll still asks exactly once. A wake
+				// landing on a wake-started attempt IS that return's burst
+				// (online + focus + pageshow) and collapses as before. The
+				// poll tick itself never queues — it checks `revalidating`
+				// and stands down.
+				if (fromWake && revalidating && !revalidateFromWake) {
+					if (!request) {
+						startRevalidation(true);
+						return;
+					}
+					revalidateQueued = true;
+				}
+				return;
+			}
+			startRevalidation(fromWake);
+		};
+		const startRevalidation = (fromWake: boolean) => {
+			clearTimeout(revalidateGuardTimer);
 			revalidating = true;
+			revalidateFromWake = fromWake;
 			void refresh().finally(() => {
-				revalidating = false;
+				if (revalidateQueued) {
+					// A queued wake is a person returning, so it asks as soon as
+					// the automatic attempt settles instead of waiting out the
+					// guard hold below: that hold exists only to collapse a
+					// coincident poll tick into the completed probe, and the
+					// wake's own attempt now holds the guard, so the tick still
+					// stands down. Waiting for the hold timer would also strand
+					// the wake whenever it queued before this settle scheduled
+					// that timer — nothing else is due to release it promptly.
+					revalidateQueued = false;
+					if (stopped || ended || document.hidden) {
+						revalidating = false;
+						revalidateFromWake = false;
+						return;
+					}
+					startRevalidation(true);
+					return;
+				}
+				// Hold the guard through the next macrotask. The heartbeat bound
+				// is a multiple of the poll interval, so a poll tick is due in
+				// the same moment the heartbeat probes; when the probe's answer
+				// lands in the microtask checkpoint between those two timer
+				// tasks, `offline` has already flipped back and the tick would
+				// ask a second time for the same recovery. Releasing the guard
+				// on a timer lets that coincident tick see the attempt it is
+				// meant to collapse into, whichever of the two timers runs first.
+				clearTimeout(revalidateGuardTimer);
+				revalidateGuardTimer = setTimeout(() => {
+					revalidating = false;
+					revalidateFromWake = false;
+					if (revalidateQueued) {
+						revalidateQueued = false;
+						revalidateOnce(true);
+					}
+				}, 0);
 			});
 		};
 		/**
@@ -851,7 +932,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				// set aside and restore, because the daemon has reclaimed its
 				// package on the same schedule. There is nothing to come back to.
 				if (current && !live) revoke();
-				revalidateOnce();
+				revalidateOnce(true);
 				return;
 			}
 			if (live) void refresh();
@@ -862,7 +943,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		// A tick is a question the network cannot answer while it is down, so the
 		// interval stands down and recovery is event-driven until it is back.
 		const interval = setInterval(() => {
-			if (offline || inputs.current.pauseAutomaticRequests?.()) return;
+			if (offline || revalidating || inputs.current.pauseAutomaticRequests?.()) return;
 			void refresh();
 		}, POLL_MS);
 		window.addEventListener("focus", resume);
@@ -874,6 +955,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			stopped = true;
 			revoke();
 			clearTimeout(retryTimer);
+			clearTimeout(revalidateGuardTimer);
 			stopServerFaultHeartbeat();
 			clearInterval(interval);
 			window.removeEventListener("focus", resume);
@@ -921,9 +1003,10 @@ export type TouchpointVisibilityWatch = Readonly<{
  * frame scheduled in the same continuation as that state update can run before
  * React commits it — the host is then still `display: none` and reports no box.
  * Because the old callers never looked again, that one lost sample permanently
- * suppressed the receipt for the whole session. Three sources can change the
- * answer, so all three re-check: layout (`ResizeObserver`, which also fires the
- * initial observation), page visibility, and the caller's own re-mount.
+ * suppressed the receipt for the whole session. The sources that can change
+ * the answer all re-check: layout (`ResizeObserver`, which also fires the
+ * initial observation), the DOM commit that unhides the host or an ancestor,
+ * page visibility, and the caller's own re-mount.
  */
 export function watchTouchpointVisibility({
 	element,
@@ -936,6 +1019,7 @@ export function watchTouchpointVisibility({
 	let stopped = false;
 	let frame: number | undefined;
 	let observer: ResizeObserver | undefined;
+	let mutations: MutationObserver | undefined;
 	let slowTimer: ReturnType<typeof setTimeout> | undefined;
 	const stop = () => {
 		if (stopped) return;
@@ -943,25 +1027,29 @@ export function watchTouchpointVisibility({
 		if (frame !== undefined) cancelAnimationFrame(frame);
 		frame = undefined;
 		observer?.disconnect();
+		mutations?.disconnect();
 		if (slowTimer !== undefined) clearTimeout(slowTimer);
 		document.removeEventListener("visibilitychange", check);
+	};
+	const sample = () => {
+		if (stopped || recorded) return;
+		if (
+			!isCurrent() ||
+			document.hidden ||
+			!element.isConnected ||
+			element.hidden ||
+			element.getClientRects().length === 0
+		)
+			return;
+		recorded = true;
+		stop();
+		onVisible();
 	};
 	function check() {
 		if (stopped || recorded || frame !== undefined) return;
 		frame = requestAnimationFrame(() => {
 			frame = undefined;
-			if (stopped || recorded) return;
-			if (
-				!isCurrent() ||
-				document.hidden ||
-				!element.isConnected ||
-				element.hidden ||
-				element.getClientRects().length === 0
-			)
-				return;
-			recorded = true;
-			stop();
-			onVisible();
+			sample();
 		});
 	}
 	// Layout is the strongest signal but the only optional one: a host without
@@ -970,6 +1058,22 @@ export function watchTouchpointVisibility({
 	observer =
 		typeof ResizeObserver === "function" ? new ResizeObserver(check) : undefined;
 	observer?.observe(element);
+	// The commit that removes `hidden` from the host or an ancestor is itself
+	// a visibility signal, and it can land after the frame sampled above
+	// without changing the host's size enough for the layout observer to
+	// report. A mutation callback runs after that commit, so sampling there
+	// reads the laid-out host directly instead of waiting for another frame
+	// that nothing may schedule.
+	if (typeof MutationObserver === "function") {
+		mutations = new MutationObserver(sample);
+		mutations.observe(element, { attributes: true, attributeFilter: ["hidden", "class", "style"] });
+		if (element.ownerDocument?.documentElement)
+			mutations.observe(element.ownerDocument.documentElement, {
+				attributes: true,
+				attributeFilter: ["hidden", "class", "style"],
+				subtree: true,
+			});
+	}
 	document.addEventListener("visibilitychange", check);
 	// A slow host is reported but keeps its watch: a late box still earns its
 	// receipt, and dropping the watch here would recreate the lost-sample bug.

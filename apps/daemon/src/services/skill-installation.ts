@@ -424,29 +424,27 @@ async function installSkillSourceCandidate(
     await mkdir(extractRoot, { recursive: true });
     let unsafeEntry: string | undefined;
     try {
-      await pipeline(
-        fs.createReadStream(archivePath),
-        extractTar({
-          cwd: extractRoot,
-          strict: true,
-          filter: (entryPath, entry) => {
-            if (!isSafeSkillArchivePath(entryPath)) {
-              unsafeEntry = 'path traversal';
-              return false;
-            }
-            const type = (entry as { type?: string }).type;
-            if (type === 'SymbolicLink' || type === 'Link') {
-              unsafeEntry = 'symbolic or hard link';
-              return false;
-            }
-            if (type && !['File', 'OldFile', 'Directory', 'GNUDumpDir'].includes(type)) {
-              unsafeEntry = `unsupported entry type "${type}"`;
-              return false;
-            }
-            return true;
-          },
-        }) as NodeJS.WritableStream,
-      );
+      await extractTar({
+        file: archivePath,
+        cwd: extractRoot,
+        strict: true,
+        filter: (entryPath, entry) => {
+          if (!isSafeSkillArchivePath(entryPath)) {
+            unsafeEntry = 'path traversal';
+            return false;
+          }
+          const type = (entry as { type?: string }).type;
+          if (type === 'SymbolicLink' || type === 'Link') {
+            unsafeEntry = 'symbolic or hard link';
+            return false;
+          }
+          if (type && !['File', 'OldFile', 'Directory', 'GNUDumpDir'].includes(type)) {
+            unsafeEntry = `unsupported entry type "${type}"`;
+            return false;
+          }
+          return true;
+        },
+      });
     } catch (cause) {
       return error(
         'INVALID_ARCHIVE',

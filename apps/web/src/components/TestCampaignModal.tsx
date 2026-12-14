@@ -584,7 +584,7 @@ export function recordVisibleTestTouchpoint(
 		!session.isAuthorized(placementKey) ||
 		session.decisions.get(placementKey) !== decision ||
 		session.context.scenario !== "realtime" ||
-		decision.testContext.scheduleState !== "active"
+		decision.testContext?.scheduleState !== "active"
 	)
 		return;
 	const snapshotHash =

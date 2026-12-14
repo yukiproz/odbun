@@ -2855,7 +2855,12 @@ describe('App project creation routing', () => {
   it('uses a title hint only after loading the workspace-bound local row', async () => {
     stubWorkspaceContext('ws-1', 'wm-1');
     mockedListProjects.mockResolvedValue([]);
-    mockedGetProject.mockResolvedValueOnce({
+    // Not mockResolvedValueOnce: the directory-derived and
+    // /workspace/context-derived projections can both read the local row
+    // while racing to open it, and the daemon would answer each read with
+    // the same row. A one-shot value lets the losing projection consume
+    // the row and leaves the winner with the default null (Unavailable).
+    mockedGetProject.mockResolvedValue({
       id: 'project-shared',
       name: '共享项目',
       skillId: null,
@@ -2867,15 +2872,35 @@ describe('App project creation routing', () => {
 
     render(<App />);
 
+    // The catalog button exists from the first frame, before the ambient
+    // workspace context settles; clicking then races the opening-scope
+    // witness and the route lands on the Unavailable surface instead of
+    // opening the bound row. Wait until the scoped project list proves
+    // the ws-1 context is the settled ambient identity, then open.
+    await waitFor(() => {
+      expect(mockedListProjects.mock.calls.some(
+        ([options]) => options?.workspaceContext?.workspaceId === 'ws-1',
+      )).toBe(true);
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Open catalog project' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('project-title').textContent).toBe('Catalog authority');
       expect(screen.getByTestId('project-workspace-id').textContent).toBe('ws-1');
     });
+    // Directory-derived and /workspace/context-derived projections carry the
+    // same identity/authority; which one wins is timing-dependent, and the
+    // directory projection legitimately omits displayName/seat detail.
     expect(mockedGetProject).toHaveBeenCalledWith(
       'project-shared',
-      workspaceContext('ws-1', 'wm-1'),
+      expect.objectContaining({
+        workspaceId: 'ws-1',
+        workspaceMemberId: 'wm-1',
+        workspaceType: workspaceContext('ws-1', 'wm-1').workspaceType,
+        role: workspaceContext('ws-1', 'wm-1').role,
+        memberStatus: 'active',
+        permissions: workspaceContext('ws-1', 'wm-1').permissions,
+      }),
     );
   });
 

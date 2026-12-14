@@ -432,7 +432,10 @@ export function HoverTouchpointOverlay({
 			class: styles.entry,
 			hidden: ready ? undefined : true,
 			tabIndex: 0,
-			"aria-expanded": open,
+			// React 19 renders a boolean true on a custom element as a bare
+			// attribute (aria-expanded=""), which is not a valid ARIA state;
+			// the string form is what assistive technology reads.
+			"aria-expanded": open ? "true" : "false",
 			"aria-haspopup": "dialog",
 			onPointerEnter: openHover,
 			onPointerLeave: (event: React.PointerEvent) => {

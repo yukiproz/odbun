@@ -1121,7 +1121,9 @@ describe('ProjectView conversation run isolation', () => {
       await waitFor(() =>
         expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'),
       );
-      expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false);
+      await waitFor(() =>
+        expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false),
+      );
       fireEvent.click(screen.getByTestId('send-message'));
 
       await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
@@ -1259,7 +1261,9 @@ describe('ProjectView conversation run isolation', () => {
     await waitFor(() =>
       expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'),
     );
-    expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false);
+    await waitFor(() =>
+      expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false),
+    );
     fireEvent.click(screen.getByTestId('send-message'));
     await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
     expect(fetchAmrWalletSnapshot).not.toHaveBeenCalled();
@@ -1831,6 +1835,10 @@ describe('ProjectView conversation run isolation', () => {
     renderProjectView();
 
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'));
+    // Active id lands before the transcript: clicking while messages are
+    // still loading can hit the loaded-and-empty guard's stale window and
+    // create nothing. Wait for the loaded (streaming) conversation.
+    await waitFor(() => expect(screen.getByTestId('streaming-state').textContent).toBe('streaming'));
 
     fireEvent.click(screen.getByTestId('new-conversation'));
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-c'));
@@ -2013,6 +2021,9 @@ describe('ProjectView conversation run isolation', () => {
     renderProjectView();
 
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'));
+    // Same settle as above: the transcript must be loaded (non-empty)
+    // before the clicks, or the empty-conversation guard can swallow them.
+    await waitFor(() => expect(screen.getByTestId('streaming-state').textContent).toBe('streaming'));
 
     fireEvent.click(screen.getByTestId('new-conversation'));
     fireEvent.click(screen.getByTestId('new-conversation'));
@@ -2025,6 +2036,7 @@ describe('ProjectView conversation run isolation', () => {
   });
 
   it('notifies when a detached active run is terminal after returning to its conversation', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     renderProjectView();
 
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'));
@@ -2690,6 +2702,11 @@ describe('ProjectView conversation run isolation', () => {
       daemonRuns.push(options);
       options.onRunCreated?.(`run-${daemonRuns.length}`);
       options.onRunStatus?.('running');
+      // Keep the run in flight: a stream that resolves without onDone is a
+      // completed run, and completion legitimately flushes the queued send
+      // before the interrupt below can happen. The late error is delivered
+      // through the captured handlers instead.
+      return new Promise<void>(() => {});
     });
 
     renderProjectView(
@@ -3463,6 +3480,7 @@ describe('ProjectView conversation run isolation', () => {
   });
 
   it('notifies when a BYOK OpenCode chat completes without a daemon run status transition', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     listConversations.mockResolvedValue(
       conversations.map((conversation) => ({ ...conversation, sessionMode: 'chat' as const })),
     );

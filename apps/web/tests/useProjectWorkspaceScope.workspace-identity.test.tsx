@@ -206,11 +206,13 @@ describe('useProjectWorkspaceScope ignores shell Workspace selection', () => {
     act(() => notifyWorkspaceContextRefresh());
     await waitFor(() => expect(scopeReads.length).toBeGreaterThanOrEqual(2));
 
-    expect(hook.result.current.scope).toMatchObject({
+    // The revalidation read landing and the scope commit are separate
+    // cycles under React 19 scheduling; await the settled scope.
+    await waitFor(() => expect(hook.result.current.scope).toMatchObject({
       kind: 'unbound',
       workspaceId: null,
       context: null,
-    });
+    }));
     for (const headers of scopeReads) {
       expect(
         [...headers.keys()].filter((name) => name.startsWith('x-od-workspace-')),
