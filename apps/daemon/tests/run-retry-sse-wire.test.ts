@@ -78,6 +78,28 @@ function parseSseBody(body: string): Array<{ event: string; data: Record<string,
   return out;
 }
 
+/** Poll events.jsonl until the terminal `end` record has flushed to disk. */
+async function waitForJournalEvents(eventsLogPath: string, timeoutMs = 10_000): Promise<string[]> {
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown = null;
+  while (Date.now() < deadline) {
+    try {
+      const events = (await readFile(eventsLogPath, 'utf8'))
+        .trim().split('\n').filter(Boolean)
+        .map((line) => (JSON.parse(line) as { event: string }).event);
+      if (events.includes('end')) return events;
+    } catch (error) {
+      // A torn tail line means the flush is still mid-flight; retry.
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(
+    `journal ${eventsLogPath} produced no 'end' record within ${timeoutMs}ms`
+    + (lastError ? `: ${lastError instanceof Error ? lastError.message : String(lastError)}` : ''),
+  );
+}
+
 describe('run_retry_attempted reaches SSE subscribers', () => {
   const saved = Object.fromEntries(TELEMETRY_ENV.map((k) => [k, process.env[k]]));
   let started: StartedServer | null = null;
@@ -175,8 +197,15 @@ describe('run_retry_attempted reaches SSE subscribers', () => {
       status: string; eventsLogPath: string;
     };
     expect(status.status).toBe('succeeded');
-    const disk = (await readFile(status.eventsLogPath, 'utf8'))
-      .trim().split('\n').map((line) => (JSON.parse(line) as { event: string }).event);
+    // The journal is written through an async fs.WriteStream: the wire (and
+    // the terminal status) can settle before the final records flush to
+    // events.jsonl — under Bun the drain lags by tens to hundreds of
+    // milliseconds (cf. waitForJournalEnd in
+    // od-next-automatic-simple-server.test.ts, port/TEST-SUITES.md §9). Poll
+    // until the terminal `end` record lands instead of asserting on a
+    // possibly-unflushed snapshot; the equality assertion below is unchanged,
+    // so a genuinely missing record still fails, here by timeout.
+    const disk = await waitForJournalEvents(status.eventsLogPath);
     expect(wire.map((e) => e.event)).toEqual(disk);
   }, 120_000);
 });

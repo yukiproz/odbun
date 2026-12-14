@@ -100,7 +100,10 @@ describe('DesignSystemPicker', () => {
       expect(fetchDesignSystemMock).toHaveBeenCalledWith('noir', null);
     });
     expect(await screen.findByTestId('project-ds-picker-preview-kit-view')).toBeTruthy();
-    expect(screen.getByText('High-contrast editorial system.')).toBeTruthy();
+    // The kit view first renders from the summary/swatches while the fetched
+    // detail body is still being parsed into the kit (tagline/description);
+    // await the settled preview text, as the hover case below already does.
+    expect(await screen.findByText('High-contrast editorial system.')).toBeTruthy();
     expect(screen.queryByTestId('project-ds-picker-preview-frame')).toBeNull();
   });
 

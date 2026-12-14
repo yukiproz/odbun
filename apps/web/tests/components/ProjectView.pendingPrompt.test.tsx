@@ -838,6 +838,15 @@ describe('ProjectView pending prompt seeding', () => {
     const onTouchProject = vi.fn();
     renderProjectView(project(projectId), vi.fn(), { onTouchProject });
     await screen.findByText(`conv-${projectId}`);
+    // The conversation id renders before its transcript loads; handleSend
+    // refuses (returns false, nothing queued) until messagesConversationId
+    // catches up, which is exactly the window sendDisabled covers. Await the
+    // settled, send-enabled render before invoking onSend from it.
+    await waitFor(() => {
+      const props = chatPaneSpy.mock.calls.at(-1)?.[0];
+      expect(props?.activeConversationId).toBe(`conv-${projectId}`);
+      expect(props?.sendDisabled).toBe(false);
+    });
     await act(async () => {
       await chatPaneSpy.mock.calls.at(-1)?.[0].onSend('Automatic repair', [], [], {
         queueOnly: true, systemSubmission: true,
